@@ -1,69 +1,61 @@
-import Image from "next/image";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader } from "@/components/layout/site-header";
+import { getViewer } from "@/features/account/services/viewer.service";
+import { ContinueWatchingRow } from "@/features/catalog/components/continue-watching-row";
+import { FeaturedHero } from "@/features/catalog/components/featured-hero";
+import { GenreNav } from "@/features/catalog/components/genre-nav";
+import { ShowRow } from "@/features/catalog/components/show-row";
+import { TopTenRow } from "@/features/catalog/components/top-ten-row";
+import {
+  getBrowseGenres,
+  getContinueWatching,
+  getFeaturedShow,
+  getShowsByGenre,
+  getTopTen,
+} from "@/features/catalog/services/catalog.service";
+import { CreatePanel } from "@/features/create/components/create-panel";
+import { StudioPromo } from "@/features/create/components/studio-promo";
+import { getCreationKinds } from "@/features/create/services/create.service";
+import { CreatorList } from "@/features/creators/components/creator-list";
+import { getSuggestedCreators } from "@/features/creators/services/creator.service";
+import { ROUTES } from "@/lib/constants";
 
-export default function Home() {
+export default async function HomePage() {
+  const [viewer, featured, genres, topTen, continueWatching, horror, creationKinds, creators] =
+    await Promise.all([
+      getViewer(),
+      getFeaturedShow(),
+      getBrowseGenres(),
+      getTopTen(),
+      getContinueWatching(),
+      getShowsByGenre("Horror"),
+      getCreationKinds(),
+      getSuggestedCreators(),
+    ]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="relative">
+      <SiteHeader viewer={viewer} currentPath={ROUTES.home} />
+      <FeaturedHero featured={featured} />
+
+      <main className="mx-auto flex w-full max-w-360 flex-col gap-16 px-4 pt-2 pb-18 sm:px-8 lg:px-14">
+        <div className="relative -mt-6">
+          <GenreNav genres={genres} />
+        </div>
+        <TopTenRow shows={topTen} />
+        <CreatePanel kinds={creationKinds} />
+        <ContinueWatchingRow items={continueWatching} />
+        <ShowRow
+          id="horror"
+          title="Horror after dark"
+          seeAllHref={`${ROUTES.browse}?genre=horror`}
+          shows={horror}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        <StudioPromo />
+        <CreatorList creators={creators} />
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

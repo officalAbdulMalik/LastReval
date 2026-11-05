@@ -1,26 +1,68 @@
 @import "tailwindcss";
 
+/*
+ * Theme: "Midnight Lime".
+ * Change the site's colors here only. Components use these tokens through
+ * Tailwind utilities (bg-accent, text-soft, border-line, …), never raw hex values.
+ * The design is dark-only, so there is no separate light palette.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+
+  --background: #07070a;
+  --foreground: #ffffff;
+
+  --surface: #111116;
+  --raised: #1a1a21;
+  --line: #26262f;
+  --line-strong: #3a3a46;
+  --avatar: #2b2b33;
+
+  --muted: #85858f;
+  --soft: #a3a3ae;
+  --bright: #d6d6dc;
+
+  --accent: #d4ff3a;
+  --accent-foreground: #0b0d00;
+
+  --inverse: #ffffff;
+  --inverse-foreground: #07070a;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-avatar: var(--avatar);
+  --color-muted: var(--muted);
+  --color-soft: var(--soft);
+  --color-bright: var(--bright);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-sora);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Hollow numerals for the Top 10 ranking. */
+@utility text-outline {
+  color: var(--background);
+  -webkit-text-stroke: 2px var(--line-strong);
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
