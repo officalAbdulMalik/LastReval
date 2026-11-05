@@ -17,18 +17,15 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
 
   return (
     <section aria-labelledby="continue-heading">
-      <SectionHeader
-        id="continue-heading"
-        title="Continue watching"
-        linkLabel="History"
-        linkHref={ROUTES.history}
-      />
+      <SectionHeader id="continue-heading" title="Continue watching" />
       <ScrollRow className="gap-4">
         {items.map(({ show, episode, timeLeft, progress }) => (
-          <li key={show.id} className="w-72 shrink-0 sm:w-85">
+          <li key={show.id} className="w-64 shrink-0 sm:w-85">
             <Link
-              href={`${ROUTES.watch}/${show.id}?episode=${episode}`}
-              className="group flex flex-col gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+              href={
+                episode > 0 ? `${ROUTES.watch}/${show.id}/${episode}` : `${ROUTES.watch}/${show.id}`
+              }
+              className="group relative flex flex-col gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
             >
               <PosterArt
                 art={show.art}
@@ -49,9 +46,10 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
                 />
               </PosterArt>
               <span className="flex justify-between gap-3">
-                <span className="font-bold">{show.title}</span>
+                <span className="truncate font-bold">{show.title}</span>
                 <span className="text-sm whitespace-nowrap text-soft">
-                  Ep {episode} · {timeLeft} left
+                  {episode > 0 ? `Ep ${episode} · ` : ""}
+                  {timeLeft} left
                 </span>
               </span>
             </Link>

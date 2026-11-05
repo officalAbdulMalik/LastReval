@@ -9,24 +9,21 @@ import { ROUTES } from "@/lib/constants";
 
 type TopTenRowProps = {
   shows: RankedShow[];
+  heading?: string;
+  link?: { label: string; href: string };
 };
 
-export function TopTenRow({ shows }: TopTenRowProps) {
+export function TopTenRow({ shows, heading = "Top 10 this week", link }: TopTenRowProps) {
   if (shows.length === 0) return null;
 
   return (
-    <section id="explore" aria-labelledby="top-ten-heading" className="scroll-mt-8">
-      <SectionHeader
-        id="top-ten-heading"
-        title="Top 10 this week"
-        linkLabel="See all"
-        linkHref={`${ROUTES.browse}?sort=top`}
-      />
+    <section aria-labelledby="top-ten-heading">
+      <SectionHeader id="top-ten-heading" title={heading} link={link} />
       <ScrollRow className="gap-1">
         {shows.map(({ rank, show }) => (
           <li key={show.id} className="shrink-0">
             <Link
-              href={`${ROUTES.watch}/${show.id}`}
+              href={`${ROUTES.title}/${show.id}`}
               className="group flex items-end rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
             >
               <span

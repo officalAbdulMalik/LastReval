@@ -27,6 +27,8 @@
 
   --inverse: #ffffff;
   --inverse-foreground: #07070a;
+
+  --danger: #ff7a7a;
 }
 
 @theme inline {
@@ -44,6 +46,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-inverse: var(--inverse);
   --color-inverse-foreground: var(--inverse-foreground);
+  --color-danger: var(--danger);
 
   --font-sans: var(--font-inter);
   --font-display: var(--font-sora);
@@ -210,6 +213,24 @@ body {
   }
 }
 
+/* Round accent thumb for range inputs (the player's seek bar). */
+@utility range-thumb {
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: var(--accent);
+  }
+  &::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 9999px;
+    background: var(--accent);
+  }
+}
+
 @utility animation-paused {
   animation-play-state: paused;
 }
@@ -229,4 +250,9 @@ body {
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/* Hide Safari's default disclosure triangle; components draw their own chevron. */
+summary::-webkit-details-marker {
+  display: none;
 }

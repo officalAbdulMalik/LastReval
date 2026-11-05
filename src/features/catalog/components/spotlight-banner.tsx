@@ -2,18 +2,20 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { Icon } from "@/components/ui/icon";
 import { StarRating } from "@/components/ui/star-rating";
 import { Tabs } from "@/components/ui/tabs";
+import { EpisodeList } from "@/features/catalog/components/episode-list";
 import { ShowLength } from "@/features/catalog/components/show-length";
 import { ShowScene } from "@/features/catalog/components/show-scene";
 import type { SpotlightShow } from "@/features/catalog/types";
+import { MyListButton } from "@/features/library/components/my-list-button";
 import { ROUTES } from "@/lib/constants";
 
 type SpotlightBannerProps = {
   spotlight: SpotlightShow;
 };
 
-/** Large cinematic feature card with overview, episodes and reviews tabs. */
+/** Large cinematic feature card with overview and episodes tabs. */
 export function SpotlightBanner({ spotlight }: SpotlightBannerProps) {
-  const { show, synopsis, episodes, reviews } = spotlight;
+  const { show, episodes } = spotlight;
 
   const tabs = [
     {
@@ -21,7 +23,9 @@ export function SpotlightBanner({ spotlight }: SpotlightBannerProps) {
       label: "Overview",
       content: (
         <div className="flex flex-col gap-3">
-          <p className="max-w-xl text-base leading-relaxed text-bright sm:text-lg">{synopsis}</p>
+          <p className="max-w-xl text-base leading-relaxed text-bright sm:text-lg">
+            {show.synopsis}
+          </p>
           <p className="text-sm text-soft">
             Created by <span className="font-semibold text-foreground">{show.creator.name}</span> ·{" "}
             {show.genre}
@@ -33,35 +37,9 @@ export function SpotlightBanner({ spotlight }: SpotlightBannerProps) {
       id: "episodes",
       label: "Episodes",
       content: (
-        <ol className="flex max-w-xl flex-col gap-2">
-          {episodes.map((episode) => (
-            <li
-              key={episode.number}
-              className="flex items-center gap-4 rounded-xl border border-foreground/10 bg-background/40 px-4 py-3 backdrop-blur-sm"
-            >
-              <span className="font-display text-lg font-extrabold text-accent">
-                {episode.number}
-              </span>
-              <span className="flex-1 font-semibold">{episode.title}</span>
-              <span className="text-sm text-soft">{episode.duration}</span>
-            </li>
-          ))}
-        </ol>
-      ),
-    },
-    {
-      id: "reviews",
-      label: "Reviews",
-      content: (
-        <ul className="flex max-w-xl flex-col gap-3">
-          {reviews.map((review) => (
-            <li key={review.author} className="flex flex-col gap-1.5">
-              <StarRating value={review.rating} />
-              <p className="text-bright">“{review.text}”</p>
-              <p className="text-sm text-soft">{review.author}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="max-w-xl">
+          <EpisodeList show={show} episodes={episodes} compact />
+        </div>
       ),
     },
   ];
@@ -116,10 +94,7 @@ export function SpotlightBanner({ spotlight }: SpotlightBannerProps) {
               <Icon name="play" className="size-5" />
               Play
             </ButtonLink>
-            <ButtonLink href={`${ROUTES.myList}?add=${show.id}`} size="lg" variant="glass">
-              <Icon name="plus" className="size-5" />
-              My List
-            </ButtonLink>
+            <MyListButton showId={show.id} title={show.title} size="lg" />
           </div>
         </div>
       </div>

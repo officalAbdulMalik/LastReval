@@ -30,6 +30,7 @@ export type Highlight = "New" | "New episodes";
 type ShowBase = {
   id: string;
   title: string;
+  synopsis: string;
   genre: Genre;
   creator: { name: string; initials: string };
   year: number;
@@ -43,31 +44,33 @@ type ShowBase = {
 
 /** A title is either a series with episodes or a single film with a runtime. */
 export type Show = ShowBase &
-  ({ format: "series"; episodeCount: number } | { format: "film"; runtime: string });
+  (
+    | { format: "series"; episodeCount: number; episodeTitles?: readonly string[] }
+    | { format: "film"; runtimeMinutes: number }
+  );
+
+/** A playable file. Sample media stands in until masters are uploaded to Firebase Storage. */
+export type VideoSource = {
+  url: string;
+  durationSeconds: number;
+  credit: string;
+};
 
 export type Episode = {
   number: number;
   title: string;
-  duration: string;
-};
-
-export type Review = {
-  author: string;
-  rating: number;
-  text: string;
+  durationSeconds: number;
+  videoUrl: string;
 };
 
 export type SpotlightShow = {
   show: Show;
-  synopsis: string;
   episodes: Episode[];
-  reviews: Review[];
 };
 
 export type FeaturedShow = {
   show: Show;
   label: string;
-  synopsis: string;
 };
 
 export type RankedShow = {
@@ -77,7 +80,16 @@ export type RankedShow = {
 
 export type ContinueWatchingItem = {
   show: Show;
+  /** 0 for films. */
   episode: number;
   timeLeft: string;
   progress: number;
+};
+
+/** A vertical clip cut from a show, for the Shorts feed. */
+export type Short = {
+  id: string;
+  show: Show;
+  caption: string;
+  videoUrl: string;
 };

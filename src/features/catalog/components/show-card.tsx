@@ -16,8 +16,8 @@ type ShowCardProps = {
 export function ShowCard({ show }: ShowCardProps) {
   return (
     <Link
-      href={`${ROUTES.watch}/${show.id}`}
-      className="group flex flex-col gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+      href={`${ROUTES.title}/${show.id}`}
+      className="group relative flex flex-col gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
     >
       <PosterArt art={show.art} frame="tall" className="aspect-2/3 rounded-2xl">
         <HighlightBadge highlight={show.highlight} />

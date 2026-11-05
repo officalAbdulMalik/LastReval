@@ -9,7 +9,6 @@ const FOOTER_LINKS = [
   { label: "Contact", href: ROUTES.contact },
   { label: "Terms", href: ROUTES.terms },
   { label: "Privacy", href: ROUTES.privacy },
-  { label: "Get the app", href: ROUTES.app },
 ] as const;
 
 // Cached so the page can be prerendered; the year refreshes on each build.

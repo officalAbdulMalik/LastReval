@@ -3,6 +3,7 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { Icon } from "@/components/ui/icon";
 import { ShowLength } from "@/features/catalog/components/show-length";
 import type { FeaturedShow } from "@/features/catalog/types";
+import { MyListButton } from "@/features/library/components/my-list-button";
 import { ROUTES } from "@/lib/constants";
 
 type FeaturedSlideProps = {
@@ -11,7 +12,7 @@ type FeaturedSlideProps = {
 
 /** Text and actions for one hero slide. */
 export function FeaturedSlide({ featured }: FeaturedSlideProps) {
-  const { show, label, synopsis } = featured;
+  const { show, label } = featured;
 
   return (
     <div className="flex max-w-2xl flex-col gap-5 px-4 sm:px-8 lg:px-14">
@@ -29,7 +30,7 @@ export function FeaturedSlide({ featured }: FeaturedSlideProps) {
         {show.title}
       </h1>
 
-      <p className="max-w-lg text-lg leading-relaxed text-bright">{synopsis}</p>
+      <p className="max-w-lg text-lg leading-relaxed text-bright">{show.synopsis}</p>
 
       <div className="flex flex-wrap items-center gap-3">
         <ButtonLink href={`${ROUTES.watch}/${show.id}`} size="lg">
@@ -40,14 +41,7 @@ export function FeaturedSlide({ featured }: FeaturedSlideProps) {
           <Icon name="info" className="size-5" />
           More info
         </ButtonLink>
-        <ButtonLink
-          href={`${ROUTES.myList}?add=${show.id}`}
-          aria-label={`Add ${show.title} to My List`}
-          variant="glass"
-          size="icon-lg"
-        >
-          <Icon name="plus" className="size-5" />
-        </ButtonLink>
+        <MyListButton showId={show.id} title={show.title} size="icon-lg" />
       </div>
     </div>
   );

@@ -7,13 +7,12 @@ const VARIANT_CLASSES = {
   accent: "bg-accent text-accent-foreground hover:bg-accent/90",
   glass:
     "border border-foreground/18 bg-foreground/12 text-foreground backdrop-blur-md hover:bg-foreground/18",
+  dark: "bg-background text-foreground hover:bg-background/85",
 } as const;
 
 const SIZE_CLASSES = {
   md: "h-11 gap-2 px-5 text-sm font-bold",
-  lg: "h-14 gap-2.5 px-7 text-base font-extrabold sm:text-lg",
-  /** Round icon-only button matching the height of `lg`. */
-  "icon-lg": "size-14",
+  lg: "h-14 gap-2.5 px-5 text-base font-extrabold sm:px-7 sm:text-lg",
 } as const;
 
 type ButtonLinkProps = ComponentProps<typeof Link> & {

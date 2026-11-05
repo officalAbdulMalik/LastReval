@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Landscape, Show, ShowArt } from "@/features/catalog/types";
+import type { Landscape, Show, ShowArt, VideoSource } from "@/features/catalog/types";
 
 // Sample catalog, served until a database is connected.
 
@@ -21,8 +21,24 @@ export const SHOWS = {
   lanternKeeper: {
     id: "the-lantern-keeper",
     title: "The Lantern Keeper",
+    synopsis:
+      "A girl who tends the last lighthouse finds that every lamp she lights wakes a memory the sea stole. Tonight, one of them is hers.",
     format: "series",
     episodeCount: 12,
+    episodeTitles: [
+      "The Last Lighthouse",
+      "Salt and Oil",
+      "A Lamp for Every Storm",
+      "The Drowned Bell",
+      "What the Tide Returns",
+      "Her Mother’s Light",
+      "Fog Season",
+      "The Keeper Before",
+      "Wreck at Hollow Point",
+      "The Unlit Lamp",
+      "Into the Beam",
+      "Morning Over the Water",
+    ],
     genre: "Fantasy",
     creator: CREATORS.mira,
     year: 2026,
@@ -35,6 +51,8 @@ export const SHOWS = {
   staticOnChannel9: {
     id: "static-on-channel-9",
     title: "Static on Channel 9",
+    synopsis:
+      "After midnight, a dead TV station starts broadcasting again — and every show it airs predicts a death in the town by morning.",
     format: "series",
     episodeCount: 8,
     genre: "Horror",
@@ -48,8 +66,22 @@ export const SHOWS = {
   glassCrown: {
     id: "glass-crown",
     title: "Glass Crown",
+    synopsis:
+      "Crowned at sixteen in a palace made of secrets, a young queen learns her crown can show her the truth — but only once.",
     format: "series",
     episodeCount: 10,
+    episodeTitles: [
+      "Coronation",
+      "The Mirror Hall",
+      "A Council of Wolves",
+      "The Glassmaker’s Daughter",
+      "Treason at Supper",
+      "The First Crack",
+      "Winter Court",
+      "One True Sight",
+      "The Broken Throne",
+      "Long Live the Queen",
+    ],
     genre: "Drama",
     creator: CREATORS.rana,
     year: 2025,
@@ -61,8 +93,18 @@ export const SHOWS = {
   neonRain: {
     id: "neon-rain",
     title: "Neon Rain",
+    synopsis:
+      "It hasn’t stopped raining in eleven years. A detective with no past follows a signal only she can see, through a city that keeps rewriting itself.",
     format: "series",
     episodeCount: 6,
+    episodeTitles: [
+      "Eleven Years of Rain",
+      "The Signal",
+      "Ghost District",
+      "Blue Hour",
+      "The City Rewrites",
+      "Dry Ground",
+    ],
     genre: "Mystery",
     creator: CREATORS.grey,
     year: 2026,
@@ -75,6 +117,8 @@ export const SHOWS = {
   orbitOfSmallLies: {
     id: "orbit-of-small-lies",
     title: "Orbit of Small Lies",
+    synopsis:
+      "Alone on a station circling a violet giant, an engineer starts finding notes in her own handwriting that she never wrote.",
     format: "series",
     episodeCount: 14,
     genre: "Sci-Fi",
@@ -88,8 +132,10 @@ export const SHOWS = {
   grandmasLastRecipe: {
     id: "grandmas-last-recipe",
     title: "Grandma’s Last Recipe",
+    synopsis:
+      "Three estranged cousins have one week to recreate their grandmother’s legendary dish — and one secret ingredient she never wrote down.",
     format: "film",
-    runtime: "1h 38m",
+    runtimeMinutes: 98,
     genre: "Drama",
     creator: CREATORS.rana,
     year: 2024,
@@ -101,8 +147,21 @@ export const SHOWS = {
   room1313: {
     id: "room-1313",
     title: "Room 1313",
+    synopsis:
+      "A night porter at a crumbling seaside hotel is told never to open the door of Room 1313. Each night the light under it burns a little brighter — and someone inside knows his name.",
     format: "series",
     episodeCount: 9,
+    episodeTitles: [
+      "Check-in After Midnight",
+      "The Thirteenth Floor",
+      "Do Not Disturb",
+      "Housekeeping",
+      "The Guest Book",
+      "Wake-up Call",
+      "Lost Property",
+      "The Master Key",
+      "Checkout",
+    ],
     genre: "Horror",
     creator: CREATORS.night,
     year: 2026,
@@ -115,6 +174,8 @@ export const SHOWS = {
   dontOpenForHer: {
     id: "dont-open-for-her",
     title: "Don’t Open for Her",
+    synopsis:
+      "Every night at 3:07 someone knocks and asks for a sister who died ten years ago. Tonight, the voice sounds exactly like her.",
     format: "series",
     episodeCount: 7,
     genre: "Horror",
@@ -128,6 +189,8 @@ export const SHOWS = {
   lullabyWard: {
     id: "lullaby-ward",
     title: "Lullaby Ward",
+    synopsis:
+      "A new nurse on the night shift hears a lullaby from the children’s ward — a wing that was closed forty years ago.",
     format: "series",
     episodeCount: 10,
     genre: "Horror",
@@ -141,6 +204,8 @@ export const SHOWS = {
   chapelFootprints: {
     id: "chapel-footprints",
     title: "Chapel Footprints",
+    synopsis:
+      "Fresh footprints appear in the snow outside an abandoned forest chapel every morning. They only ever lead inside.",
     format: "series",
     episodeCount: 6,
     genre: "Horror",
@@ -154,6 +219,8 @@ export const SHOWS = {
   reflectionDelayed: {
     id: "reflection-delayed",
     title: "Reflection, Delayed",
+    synopsis:
+      "Her reflection has started moving half a second late. Then one morning, it doesn’t move at all.",
     format: "series",
     episodeCount: 8,
     genre: "Horror",
@@ -167,8 +234,10 @@ export const SHOWS = {
   lastBusToHollowCreek: {
     id: "last-bus-to-hollow-creek",
     title: "Last Bus to Hollow Creek",
+    synopsis:
+      "Five strangers board the last bus of the night. The route on the sign doesn’t exist — and neither, it seems, do they.",
     format: "film",
-    runtime: "1h 31m",
+    runtimeMinutes: 91,
     genre: "Horror",
     creator: CREATORS.rana,
     year: 2024,
@@ -180,8 +249,10 @@ export const SHOWS = {
   paperMoonCafe: {
     id: "paper-moon-cafe",
     title: "Paper Moon Café",
+    synopsis:
+      "A café that only opens on full moons, a barista who remembers every order, and the one customer she can never quite forget.",
     format: "film",
-    runtime: "1h 47m",
+    runtimeMinutes: 107,
     genre: "Romance",
     creator: CREATORS.mira,
     year: 2026,
@@ -194,6 +265,8 @@ export const SHOWS = {
   captainPickle: {
     id: "captain-pickles-big-day",
     title: "Captain Pickle’s Big Day",
+    synopsis:
+      "Captain Pickle and his crew of garden vegetables set sail across the backyard pond on a different adventure every day.",
     format: "series",
     episodeCount: 20,
     genre: "Kids",
@@ -208,8 +281,10 @@ export const SHOWS = {
   tenSeconds: {
     id: "ten-seconds-to-midnight",
     title: "Ten Seconds to Midnight",
+    synopsis:
+      "A retired getaway driver gets one last call: deliver a stolen clock across the city before it strikes twelve.",
     format: "film",
-    runtime: "1h 52m",
+    runtimeMinutes: 112,
     genre: "Action",
     creator: CREATORS.night,
     year: 2025,
@@ -221,8 +296,10 @@ export const SHOWS = {
   quietOrchard: {
     id: "the-quiet-orchard",
     title: "The Quiet Orchard",
+    synopsis:
+      "Two brothers return to their late father’s apple orchard for one last harvest, and to the argument they never finished.",
     format: "film",
-    runtime: "1h 44m",
+    runtimeMinutes: 104,
     genre: "Drama",
     creator: CREATORS.grey,
     year: 2023,
@@ -234,6 +311,8 @@ export const SHOWS = {
   laughTrack: {
     id: "laugh-track",
     title: "Laugh Track",
+    synopsis:
+      "The writers of a failing sitcom discover the studio audience laughter is real — and it’s coming from inside the walls.",
     format: "series",
     episodeCount: 12,
     genre: "Comedy",
@@ -247,8 +326,10 @@ export const SHOWS = {
   saltwind: {
     id: "saltwind",
     title: "Saltwind",
+    synopsis:
+      "A young sailmaker stitches a sail from the wind itself and sets out to find the island her grandmother swore was real.",
     format: "film",
-    runtime: "2h 05m",
+    runtimeMinutes: 125,
     genre: "Fantasy",
     creator: CREATORS.mira,
     year: 2024,
@@ -258,3 +339,44 @@ export const SHOWS = {
     art: landscape("hills", "#C2FFF4", "#2FB5A0", "#0A3A36"),
   },
 } as const satisfies Record<string, Show>;
+
+/**
+ * Open-licence sample media (Blender Foundation, CC BY 3.0) that plays until real masters
+ * are uploaded to Firebase Storage. Swap a `url` here to change what every title plays.
+ */
+export const VIDEO_SOURCES: readonly VideoSource[] = [
+  {
+    url: "https://download.blender.org/durian/trailer/sintel_trailer-720p.mp4",
+    durationSeconds: 52,
+    credit: "Sintel trailer © Blender Foundation · durian.blender.org · CC BY 3.0",
+  },
+  {
+    url: "https://download.blender.org/peach/trailer/trailer_iphone.m4v",
+    durationSeconds: 33,
+    credit: "Big Buck Bunny trailer © Blender Foundation · bigbuckbunny.org · CC BY 3.0",
+  },
+];
+
+/** Neutral fallback titles for series without written episode titles. */
+export const EPISODE_TITLE_POOL = [
+  "Pilot",
+  "First Light",
+  "The Visitor",
+  "Crossroads",
+  "Old Friends",
+  "Small Hours",
+  "Turning Point",
+  "Echoes",
+  "The Long Way Home",
+  "Close Call",
+  "Unfinished Business",
+  "Second Chances",
+  "Night Shift",
+  "Open Doors",
+  "The Truth",
+  "Home Again",
+  "Last Light",
+  "Breaking Point",
+  "Full Circle",
+  "Finale",
+] as const;

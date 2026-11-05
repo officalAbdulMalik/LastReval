@@ -38,7 +38,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
       aria-label="Featured shows"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="relative isolate flex min-h-180 flex-col justify-end overflow-hidden pt-52 md:min-h-200 md:pt-32"
+      className="relative isolate flex min-h-180 flex-col justify-end overflow-hidden pt-40 md:min-h-200 lg:pt-32"
     >
       {slides.map((slide, index) => {
         const isActive = index === active;
