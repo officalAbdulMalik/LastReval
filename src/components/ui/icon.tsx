@@ -2,12 +2,7 @@ import type { ReactNode } from "react";
 
 const ICONS = {
   play: <path d="M7 4l13 8-13 8z" fill="currentColor" stroke="none" />,
-  sparkle: (
-    <>
-      <path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z" />
-      <path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
-    </>
-  ),
+  pause: <path d="M8 5v14M16 5v14" strokeWidth={3} />,
   search: (
     <>
       <circle cx="11" cy="11" r="7" />
@@ -15,26 +10,38 @@ const ICONS = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
-  "arrow-right": <path d="M5 12h14M13 6l6 6-6 6" />,
-  coin: (
+  info: (
     <>
-      <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
-      <path
-        d="M12 7v10M8.5 9.5h5a2 2 0 0 1 0 4h-3a2 2 0 0 0 0 4h5"
-        stroke="var(--accent-foreground)"
-      />
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5 M12 8h.01" />
     </>
   ),
   film: <path d="M3 5h18v14H3z M7 5v14 M17 5v14 M3 9h4 M3 15h4 M17 9h4 M17 15h4" />,
-  music: (
-    <path d="M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0z M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0z" />
-  ),
-  clapperboard: <path d="M4 9h16v11H4z M4 9l1.5-5h15L19 9 M9 4l-1.5 5 M14.5 4L13 9" />,
-  megaphone: <path d="M3 10v4h4l7 4V6L7 10H3z M18 9a4 4 0 0 1 0 6" />,
-  book: <path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M4 21V5" />,
-  "speech-bubble": <path d="M4 5h16v11H9l-5 4z" />,
-  headphones: <path d="M4 15v-3a8 8 0 0 1 16 0v3 M4 15h3v5H4z M17 15h3v5h-3z" />,
+  tv: <path d="M3 7h18v12H3z M8 3l4 4 4-4" />,
   star: <path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.9 6.7 19.4l1.2-6L3.4 9.3l6-.7z" />,
+  "star-filled": (
+    <path
+      d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.9 6.7 19.4l1.2-6L3.4 9.3l6-.7z"
+      fill="currentColor"
+      stroke="none"
+    />
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  trending: <path d="M3 17l6-6 4 4 8-8 M15 7h6v6" />,
+  flame: <path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  "chevron-down": <path d="M6 9l6 6 6-6" />,
+  check: <path d="M5 12l5 5 9-10" />,
 } as const satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

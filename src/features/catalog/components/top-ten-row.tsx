@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ScrollRow } from "@/components/ui/scroll-row";
 import { SectionHeader } from "@/components/ui/section-header";
-import { FreeBadge } from "@/features/catalog/components/free-badge";
+import { HighlightBadge } from "@/features/catalog/components/highlight-badge";
 import { PosterArt } from "@/features/catalog/components/poster-art";
 import type { RankedShow } from "@/features/catalog/types";
 import { ROUTES } from "@/lib/constants";
@@ -31,16 +31,16 @@ export function TopTenRow({ shows }: TopTenRowProps) {
             >
               <span
                 aria-hidden="true"
-                className="-mr-6 font-display text-9xl leading-none font-extrabold tracking-tighter text-outline"
+                className="-mr-4 font-display text-9xl leading-none font-extrabold tracking-tighter text-outline transition-colors duration-300 group-hover:text-outline-accent"
               >
                 {rank}
               </span>
               <PosterArt
                 art={show.art}
-                sizes="192px"
+                frame="tall"
                 className="aspect-2/3 w-40 rounded-2xl sm:w-48"
               >
-                <FreeBadge freeEpisodes={show.freeEpisodes} />
+                <HighlightBadge highlight={show.highlight} />
                 <span className="absolute inset-x-3.5 bottom-3.5 flex flex-col gap-1">
                   <span className="sr-only">Number {rank}: </span>
                   <span className="font-display text-lg leading-tight font-extrabold tracking-tight uppercase">

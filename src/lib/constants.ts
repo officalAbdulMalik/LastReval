@@ -1,28 +1,27 @@
 export const SITE_CONFIG = {
   name: "Lumora",
-  tagline: "Watch and create AI movies",
+  tagline: "Unlimited dramas, films and series",
   description:
-    "Watch AI-made movies and series, or turn one idea into your own movie, trailer, comic or story.",
+    "Stream original dramas, films and series in one place — with new episodes every week.",
 } as const;
 
 /** Every internal link target. Section anchors point into the home page. */
 export const ROUTES = {
   home: "/",
-  exploreSection: "/#explore",
-  createSection: "/#create",
-  studioSection: "/#studio",
+  series: "/series",
+  films: "/films",
+  newAndPopular: "/#browse",
+  myList: "/my-list",
   browse: "/browse",
-  create: "/create",
-  studio: "/studio",
-  myMovies: "/my-movies",
   watch: "/watch",
+  title: "/title",
   history: "/history",
-  creators: "/creators",
   search: "/search",
   account: "/account",
-  credits: "/credits",
   terms: "/terms",
   privacy: "/privacy",
   help: "/help",
+  about: "/about",
+  contact: "/contact",
   app: "/app",
 } as const;

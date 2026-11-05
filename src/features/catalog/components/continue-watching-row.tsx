@@ -30,10 +30,15 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
               href={`${ROUTES.watch}/${show.id}?episode=${episode}`}
               className="group flex flex-col gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
             >
-              <PosterArt art={show.art} sizes="340px" className="aspect-video rounded-2xl">
+              <PosterArt
+                art={show.art}
+                frame="wide"
+                playOnHover={false}
+                className="aspect-video rounded-2xl"
+              >
                 <span
                   aria-hidden="true"
-                  className="absolute top-1/2 left-1/2 flex size-14 -translate-1/2 items-center justify-center rounded-full border border-foreground/25 bg-foreground/18 backdrop-blur-md"
+                  className="absolute top-1/2 left-1/2 flex size-14 -translate-1/2 items-center justify-center rounded-full border border-foreground/25 bg-foreground/18 backdrop-blur-md transition duration-300 group-hover:scale-110 group-hover:border-accent group-hover:bg-accent group-hover:text-accent-foreground"
                 >
                   <Icon name="play" className="size-5" />
                 </span>

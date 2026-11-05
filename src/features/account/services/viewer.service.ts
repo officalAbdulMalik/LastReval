@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Viewer } from "@/features/account/types";
 
-// Sample signed-in viewer from the design, until authentication exists.
+// Sample signed-in viewer, until authentication exists.
 export async function getViewer(): Promise<Viewer> {
-  return { initials: "AM", credits: 180 };
+  return { initials: "AM" };
 }

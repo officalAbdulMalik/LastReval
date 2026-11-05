@@ -1,29 +1,28 @@
 import Link from "next/link";
 
-import { ButtonLink } from "@/components/ui/button-link";
 import { Icon } from "@/components/ui/icon";
 import { ROUTES, SITE_CONFIG } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { label: "Home", href: ROUTES.home },
-  { label: "Explore", href: ROUTES.exploreSection },
-  { label: "Create", href: ROUTES.createSection },
-  { label: "Studio", href: ROUTES.studioSection },
-  { label: "My Movies", href: ROUTES.myMovies },
+  { label: "Series", href: ROUTES.series },
+  { label: "Films", href: ROUTES.films },
+  { label: "New & Popular", href: ROUTES.newAndPopular },
+  { label: "My List", href: ROUTES.myList },
 ] as const;
 
 const ROUND_CONTROL =
   "flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
 type SiteHeaderProps = {
-  viewer: { initials: string; credits: number };
+  viewer: { initials: string };
   currentPath: string;
 };
 
 export function SiteHeader({ viewer, currentPath }: SiteHeaderProps) {
   return (
-    <header className="absolute inset-x-3 top-3 z-20 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-3xl border border-foreground/8 bg-surface/60 py-2.5 pr-2.5 pl-5 backdrop-blur-xl sm:inset-x-6 sm:top-5 sm:rounded-full">
+    <header className="header-scrolled absolute inset-x-3 top-3 z-50 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-3xl border border-foreground/8 bg-surface/60 py-2.5 pr-2.5 pl-5 backdrop-blur-xl sm:inset-x-6 sm:top-5 sm:rounded-full md:fixed">
       <Link
         href={ROUTES.home}
         className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
@@ -68,18 +67,6 @@ export function SiteHeader({ viewer, currentPath }: SiteHeaderProps) {
         >
           <Icon name="search" className="size-4.5" />
         </Link>
-        <Link
-          href={ROUTES.credits}
-          aria-label={`${viewer.credits} credits`}
-          className="hidden h-11 items-center gap-2 rounded-full bg-foreground/8 px-4 text-sm font-bold hover:bg-foreground/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:flex"
-        >
-          <Icon name="coin" className="size-4 text-accent" />
-          {viewer.credits}
-        </Link>
-        <ButtonLink href={ROUTES.create}>
-          <Icon name="plus" className="size-4" />
-          Create
-        </ButtonLink>
         <Link
           href={ROUTES.account}
           aria-label="Account"
