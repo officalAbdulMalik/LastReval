@@ -15,12 +15,15 @@ const NAV_ITEMS = [
   { label: "My List", href: ROUTES.myList },
 ] as const;
 
-/** Main navigation; highlights the link for the current page. */
+/** Main navigation (tablet and up; phones use the bottom tab bar). Highlights the current page. */
 export function MainNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Main" className="order-last w-full lg:order-none lg:w-auto lg:flex-1">
+    <nav
+      aria-label="Main"
+      className="order-last hidden w-full md:block lg:order-none lg:w-auto lg:flex-1"
+    >
       <ul className="scrollbar-none flex gap-0.5 overflow-x-auto mask-r-from-80% lg:mask-none">
         {NAV_ITEMS.map((item) => {
           const isCurrent = item.href === pathname;

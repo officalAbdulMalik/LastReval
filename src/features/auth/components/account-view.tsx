@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { useAuth } from "@/features/auth/hooks/use-auth";
+import { PassStatusCard } from "@/features/billing/components/pass-status-card";
 import { signOut } from "@/features/auth/services/auth.client";
 import { useMyList } from "@/features/library/hooks/use-my-list";
 import { useProgress } from "@/features/library/hooks/use-progress";
@@ -69,10 +70,10 @@ export function AccountView() {
         aria-labelledby="profile-heading"
         className={`${CARD} flex flex-wrap items-center gap-5`}
       >
-        <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-accent font-display text-2xl font-extrabold text-accent-foreground">
+        <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-accent font-display text-xl font-extrabold text-accent-foreground sm:size-20 sm:text-2xl">
           {user.initials}
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           <h2 id="profile-heading" className="truncate font-display text-2xl font-bold">
             {user.displayName}
           </h2>
@@ -87,11 +88,13 @@ export function AccountView() {
             await signOut();
             router.replace(ROUTES.home);
           }}
-          className="h-11 rounded-full border border-line-strong px-5 text-sm font-bold transition-colors hover:border-danger hover:text-danger focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+          className="h-11 w-full rounded-full border border-line-strong px-5 text-sm font-bold transition-colors hover:border-danger hover:text-danger focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 sm:w-auto"
         >
           {isSigningOut ? "Signing out…" : "Sign out"}
         </button>
       </section>
+
+      <PassStatusCard />
 
       <section aria-labelledby="shortcuts-heading" className="flex flex-col gap-5">
         <h2 id="shortcuts-heading" className="font-display text-2xl font-bold tracking-tight">

@@ -60,6 +60,13 @@ const ICONS = {
   share: <path d="M12 3v12 M7 8l5-5 5 5 M5 14v6h14v-6" />,
   bookmark: <path d="M6 3h12v18l-6-4-6 4z" />,
   check: <path d="M5 12l5 5 9-10" />,
+  home: <path d="M4 11l8-7 8 7 M6 9.5V20h4.5v-5.5h3V20H18V9.5" />,
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c1.2-4 4.4-6 8-6s6.8 2 8 6" />
+    </>
+  ),
 } as const satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

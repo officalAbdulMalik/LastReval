@@ -30,7 +30,9 @@ export function FeaturedSlide({ featured }: FeaturedSlideProps) {
         {show.title}
       </h1>
 
-      <p className="max-w-lg text-lg leading-relaxed text-bright">{show.synopsis}</p>
+      <p className="line-clamp-3 max-w-lg text-base leading-relaxed text-bright sm:line-clamp-none sm:text-lg">
+        {show.synopsis}
+      </p>
 
       <div className="flex flex-wrap items-center gap-3">
         <ButtonLink href={`${ROUTES.watch}/${show.id}`} size="lg">

@@ -15,7 +15,7 @@ export function SectionHeader({ id, title, link }: SectionHeaderProps) {
       {link ? (
         <Link
           href={link.href}
-          className="rounded-sm text-sm font-semibold text-soft transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+          className="inline-flex min-h-11 items-center rounded-sm text-sm font-semibold text-soft transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
         >
           {link.label}
         </Link>

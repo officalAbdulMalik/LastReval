@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Sora } from "next/font/google";
 
+import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { AuthProvider } from "@/features/auth/components/auth-provider";
@@ -27,14 +28,21 @@ export const metadata: Metadata = {
   description: SITE_CONFIG.description,
 };
 
+export const viewport: Viewport = {
+  // Lets the layout reach under the iPhone notch and home indicator (see the safe-area padding).
+  viewportFit: "cover",
+  themeColor: SITE_CONFIG.themeColor,
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${sora.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col font-sans">
+      <body className="flex min-h-full flex-col pb-tabbar font-sans md:pb-0">
         <AuthProvider>
           <SiteHeader />
           <div className="relative flex flex-1 flex-col">{children}</div>
           <SiteFooter />
+          <MobileTabBar />
         </AuthProvider>
       </body>
     </html>

@@ -49,7 +49,7 @@ export async function SiteFooter() {
               >
                 <Link
                   href={link.href}
-                  className="rounded-sm text-bright transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+                  className="inline-flex min-h-11 items-center rounded-sm text-bright transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   {link.label}
                 </Link>

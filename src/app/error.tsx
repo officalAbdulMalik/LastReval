@@ -14,7 +14,7 @@ export default function ErrorPage({ error, retry }: ErrorPageProps) {
   }, [error]);
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 pt-36 pb-24 text-center">
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 pt-24 pb-24 text-center md:pt-36">
       <h1 className="font-display text-4xl font-extrabold tracking-tight">Something went wrong</h1>
       <p className="max-w-md text-lg text-bright">We couldn’t load this page. Please try again.</p>
       <button

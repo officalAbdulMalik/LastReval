@@ -22,7 +22,7 @@ export function PageContainer({
   return (
     <main
       className={cn(
-        "mx-auto flex w-full max-w-360 flex-1 flex-col gap-12 px-4 pt-36 pb-24 sm:px-8 lg:px-14",
+        "mx-auto flex w-full max-w-360 flex-1 flex-col gap-12 px-4 pt-24 pb-24 sm:px-8 md:pt-36 lg:px-14",
         className,
       )}
     >

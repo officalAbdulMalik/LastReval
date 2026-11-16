@@ -1,6 +1,16 @@
 import "server-only";
 
-import { EPISODE_TITLE_POOL, SHOWS, VIDEO_SOURCES } from "@/features/catalog/services/catalog.data";
+import { cacheLife, cacheTag } from "next/cache";
+
+import { collection, getDocs, query, where } from "firebase/firestore/lite";
+
+import {
+  episodeDocSchema,
+  GENRES,
+  showDocSchema,
+  shortDocSchema,
+  type ShowDoc,
+} from "@/features/catalog/schemas/catalog.schema";
 import type {
   Episode,
   FeaturedShow,
@@ -11,74 +21,120 @@ import type {
   SpotlightShow,
   VideoSource,
 } from "@/features/catalog/types";
+import { getServerFirestore } from "@/lib/firestore-server";
 
-// The catalogue ships with the app (fast, prerendered). Per-user data lives in Firestore.
-// To move the catalogue to a CMS later, only these function bodies change.
+// The catalogue is published from the admin into Firestore; videos and images live on Bunny.
+// Reads are cached briefly, so a newly published title appears on the site within about a minute.
 
-const ALL_SHOWS: readonly Show[] = Object.values(SHOWS);
+const CATALOG_TAG = "catalog";
+const SECONDS_PER_MINUTE = 60;
+const SPOTLIGHT_EPISODES = 3;
+const RELATED_LIMIT = 6;
 
-const BROWSE_GENRES: readonly Genre[] = [
-  "Drama",
-  "Horror",
-  "Fantasy",
-  "Romance",
-  "Mystery",
-  "Action",
-  "Sci-Fi",
-  "Comedy",
-  "Kids",
-];
-
-const TOP_TEN_ORDER: readonly Show[] = [
-  SHOWS.lanternKeeper,
-  SHOWS.staticOnChannel9,
-  SHOWS.glassCrown,
-  SHOWS.neonRain,
-  SHOWS.orbitOfSmallLies,
-  SHOWS.grandmasLastRecipe,
-];
-
-/** Picks a sample video deterministically so each title/episode always plays the same file. */
-function videoFor(seed: number): VideoSource {
-  return VIDEO_SOURCES[seed % VIDEO_SOURCES.length] ?? VIDEO_SOURCES[0];
-}
+const BROWSE_GENRES: readonly Genre[] = GENRES.filter((genre) => genre !== "Slice of Life");
 
 const byViews = (a: Show, b: Show) => b.viewCount - a.viewCount;
+
+type CatalogEntry = { show: Show; doc: ShowDoc };
+
+function toShow(id: string, doc: ShowDoc): Show {
+  const base = {
+    id,
+    title: doc.title,
+    synopsis: doc.synopsis,
+    genre: doc.genre,
+    creator: doc.creator,
+    year: doc.year,
+    ageRating: doc.ageRating,
+    rating: doc.rating,
+    viewCount: doc.viewCount,
+    highlight: doc.highlight ?? undefined,
+    art: doc.art,
+    backdropUrl: doc.backdropUrl ?? undefined,
+  };
+  return doc.format === "series"
+    ? { ...base, format: "series", episodeCount: doc.episodeCount }
+    : { ...base, format: "film", runtimeMinutes: doc.runtimeMinutes ?? 0 };
+}
+
+/** Every published title with its raw document. Invalid documents are skipped and logged. */
+async function loadCatalog(): Promise<CatalogEntry[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOG_TAG);
+
+  const db = getServerFirestore();
+  if (!db) return [];
+
+  const snapshot = await getDocs(query(collection(db, "shows"), where("published", "==", true)));
+  return snapshot.docs.flatMap((item) => {
+    const parsed = showDocSchema.safeParse(item.data());
+    if (!parsed.success) {
+      console.error(`Skipping invalid show document "${item.id}"`, parsed.error.issues);
+      return [];
+    }
+    return [{ show: toShow(item.id, parsed.data), doc: parsed.data }];
+  });
+}
+
+async function loadEpisodes(showId: string): Promise<Episode[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOG_TAG);
+
+  const db = getServerFirestore();
+  if (!db) return [];
+
+  const snapshot = await getDocs(
+    query(collection(db, "shows", showId, "episodes"), where("published", "==", true)),
+  );
+  return snapshot.docs
+    .flatMap((item) => {
+      const parsed = episodeDocSchema.safeParse(item.data());
+      const video = parsed.success ? parsed.data.video : null;
+      if (!parsed.success || !video) {
+        console.error(`Skipping invalid episode "${showId}/${item.id}"`);
+        return [];
+      }
+      return [
+        {
+          season: parsed.data.season,
+          number: parsed.data.number,
+          title: parsed.data.title,
+          durationSeconds: parsed.data.durationSeconds,
+          videoUrl: video.url,
+          thumbnailUrl: video.thumbnailUrl ?? undefined,
+          credit: video.credit ?? undefined,
+        },
+      ];
+    })
+    .toSorted((a, b) => a.number - b.number);
+}
 
 export async function getBrowseGenres(): Promise<readonly Genre[]> {
   return BROWSE_GENRES;
 }
 
 export async function getAllShows(): Promise<Show[]> {
-  return [...ALL_SHOWS];
+  return (await loadCatalog()).map((entry) => entry.show);
 }
 
 export async function getShowById(id: string): Promise<Show | undefined> {
-  return ALL_SHOWS.find((show) => show.id === id);
+  return (await getAllShows()).find((show) => show.id === id);
 }
 
 export async function getShowsByFormat(format: Show["format"]): Promise<Show[]> {
-  return ALL_SHOWS.filter((show) => show.format === format).toSorted(byViews);
+  return (await getAllShows()).filter((show) => show.format === format).toSorted(byViews);
 }
 
-/** Episodes of a series (empty for films), each with the video it plays. */
+/** Published episodes of a series in order (empty for films). */
 export async function getEpisodes(show: Show): Promise<Episode[]> {
-  if (show.format !== "series") return [];
-
-  return Array.from({ length: show.episodeCount }, (_, index) => {
-    const video = videoFor(index + show.id.length);
-    return {
-      number: index + 1,
-      title: show.episodeTitles?.[index] ?? EPISODE_TITLE_POOL[index % EPISODE_TITLE_POOL.length],
-      durationSeconds: video.durationSeconds,
-      videoUrl: video.url,
-    };
-  });
+  return show.format === "series" ? loadEpisodes(show.id) : [];
 }
 
 /** Same-genre titles first, then the most-watched others. */
-export async function getRelatedShows(show: Show, limit = 6): Promise<Show[]> {
-  const others = ALL_SHOWS.filter((candidate) => candidate.id !== show.id);
+export async function getRelatedShows(show: Show, limit = RELATED_LIMIT): Promise<Show[]> {
+  const others = (await getAllShows()).filter((candidate) => candidate.id !== show.id);
   const sameGenre = others.filter((candidate) => candidate.genre === show.genre);
   const rest = others.filter((candidate) => candidate.genre !== show.genre).toSorted(byViews);
 
@@ -95,20 +151,32 @@ export type WatchData = {
   related: Show[];
 };
 
-/** Everything the watch page needs, or undefined if the title or episode doesn't exist. */
+/** Everything the watch page needs, or undefined if the title, episode or video doesn't exist. */
 export async function getWatchData(id: string, episodeNumber = 1): Promise<WatchData | undefined> {
-  const show = await getShowById(id);
-  if (!show) return undefined;
+  const entry = (await loadCatalog()).find((item) => item.show.id === id);
+  if (!entry) return undefined;
 
+  const { show, doc } = entry;
   const [episodes, related] = await Promise.all([getEpisodes(show), getRelatedShows(show)]);
+
   if (show.format === "film") {
-    return { show, episodes, related, video: videoFor(show.id.length) };
+    if (!doc.video) return undefined;
+    const video = {
+      url: doc.video.url,
+      durationSeconds: show.runtimeMinutes * SECONDS_PER_MINUTE,
+      credit: doc.video.credit ?? undefined,
+    };
+    return { show, episodes, related, video };
   }
 
   const episode = episodes.find((item) => item.number === episodeNumber);
   if (!episode) return undefined;
 
-  const video = VIDEO_SOURCES.find((source) => source.url === episode.videoUrl) ?? videoFor(0);
+  const video = {
+    url: episode.videoUrl,
+    durationSeconds: episode.durationSeconds,
+    credit: episode.credit,
+  };
   return { show, episodes, episode, video, related };
 }
 
@@ -116,73 +184,74 @@ export async function searchShows(query: string): Promise<Show[]> {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
 
-  return ALL_SHOWS.filter((show) =>
-    [show.title, show.genre, show.creator.name].some((field) =>
-      field.toLowerCase().includes(needle),
-    ),
-  ).toSorted(byViews);
+  return (await getAllShows())
+    .filter((show) =>
+      [show.title, show.genre, show.creator.name].some((field) =>
+        field.toLowerCase().includes(needle),
+      ),
+    )
+    .toSorted(byViews);
 }
 
-/** Shows that rotate through the home page hero. */
+/** Shows that rotate through the home page hero, in the order set in the admin. */
 export async function getFeaturedShows(): Promise<FeaturedShow[]> {
-  return [
-    { show: SHOWS.lanternKeeper, label: "No. 1 this week" },
-    { show: SHOWS.neonRain, label: "New episode Friday" },
-    { show: SHOWS.orbitOfSmallLies, label: "Trending in Sci-Fi" },
-    { show: SHOWS.glassCrown, label: "Staff pick" },
-  ];
+  return (await loadCatalog())
+    .flatMap(({ show, doc }) =>
+      doc.featuredLabel ? [{ show, label: doc.featuredLabel, order: doc.featuredOrder ?? 0 }] : [],
+    )
+    .toSorted((a, b) => a.order - b.order)
+    .map(({ show, label }) => ({ show, label }));
 }
 
-/** The large feature banner further down the home page. */
-export async function getSpotlight(): Promise<SpotlightShow> {
-  const show = SHOWS.room1313;
-  const episodes = await getEpisodes(show);
+/** The large feature banner further down the home page, if one is chosen in the admin. */
+export async function getSpotlight(): Promise<SpotlightShow | undefined> {
+  const entry = (await loadCatalog()).find(({ doc }) => doc.spotlight);
+  if (!entry) return undefined;
 
-  return { show, episodes: episodes.slice(0, 3) };
+  const episodes = await getEpisodes(entry.show);
+  return { show: entry.show, episodes: episodes.slice(0, SPOTLIGHT_EPISODES) };
 }
 
 export async function getTopTen(): Promise<RankedShow[]> {
-  return TOP_TEN_ORDER.map((show, index) => ({ rank: index + 1, show }));
+  return (await loadCatalog())
+    .flatMap(({ show, doc }) => (doc.topRank ? [{ rank: doc.topRank, show }] : []))
+    .toSorted((a, b) => a.rank - b.rank);
 }
-
-const SHORTS: readonly Omit<Short, "videoUrl">[] = [
-  {
-    id: "lantern-beam",
-    show: SHOWS.lanternKeeper,
-    caption: "She lit the lamp… and the sea gave something back 🌊",
-  },
-  {
-    id: "neon-signal",
-    show: SHOWS.neonRain,
-    caption: "Only she can see the signal. Can you?",
-  },
-  {
-    id: "room-knock",
-    show: SHOWS.room1313,
-    caption: "Never open 1313. Never.",
-  },
-  {
-    id: "glass-crown-truth",
-    show: SHOWS.glassCrown,
-    caption: "One look through the crown. One truth. Choose wisely.",
-  },
-  {
-    id: "orbit-note",
-    show: SHOWS.orbitOfSmallLies,
-    caption: "Who wrote this note? It’s my handwriting…",
-  },
-  {
-    id: "pickle-sail",
-    show: SHOWS.captainPickle,
-    caption: "Full speed ahead across the pond! 🥒⛵",
-  },
-];
 
 export async function getShorts(): Promise<Short[]> {
-  return SHORTS.map((short, index) => ({ ...short, videoUrl: videoFor(index).url }));
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CATALOG_TAG);
+
+  const db = getServerFirestore();
+  if (!db) return [];
+
+  const [snapshot, shows] = await Promise.all([
+    getDocs(query(collection(db, "shorts"), where("published", "==", true))),
+    getAllShows(),
+  ]);
+  return snapshot.docs
+    .flatMap((item) => {
+      const parsed = shortDocSchema.safeParse(item.data());
+      const show = parsed.success ? shows.find((s) => s.id === parsed.data.showId) : undefined;
+      if (!parsed.success || !parsed.data.video || !show) return [];
+      const short: Short = {
+        id: item.id,
+        show,
+        caption: parsed.data.caption,
+        videoUrl: parsed.data.video.url,
+      };
+      return [{ short, order: parsed.data.order }];
+    })
+    .toSorted((a, b) => a.order - b.order)
+    .map((entry) => entry.short);
 }
 
-/** Attribution lines required by the open-licence sample media. */
+/** Attribution lines required by the licences of the media in the catalogue. */
 export async function getMediaCredits(): Promise<string[]> {
-  return VIDEO_SOURCES.map((source) => source.credit);
+  const credits = (await loadCatalog()).flatMap(({ doc }) => [
+    doc.mediaCredit ?? undefined,
+    doc.video?.credit ?? undefined,
+  ]);
+  return [...new Set(credits.filter((credit): credit is string => Boolean(credit)))];
 }

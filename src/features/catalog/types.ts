@@ -1,31 +1,25 @@
-export type Genre =
-  | "Drama"
-  | "Horror"
-  | "Fantasy"
-  | "Romance"
-  | "Mystery"
-  | "Action"
-  | "Sci-Fi"
-  | "Comedy"
-  | "Kids"
-  | "Slice of Life";
+import type { z } from "zod";
 
-export type Landscape = "city" | "hills" | "house" | "tower" | "trees";
+import type {
+  ageRatingSchema,
+  genreSchema,
+  highlightSchema,
+  LANDSCAPES,
+  showArtSchema,
+} from "@/features/catalog/schemas/catalog.schema";
 
-export type ScenePalette = {
-  light: string;
-  mid: string;
-  deep: string;
-};
+export type Genre = z.infer<typeof genreSchema>;
+
+export type Landscape = (typeof LANDSCAPES)[number];
+
+export type ScenePalette = Extract<ShowArt, { scene: "landscape" }>["palette"];
 
 /** Vector artwork: a hand-drawn scene, or a palette-tinted landscape silhouette. */
-export type ShowArt =
-  | { scene: "lantern-keeper" | "neon-rain" | "glass-crown" | "orbit" }
-  | { scene: "landscape"; landscape: Landscape; palette: ScenePalette };
+export type ShowArt = z.infer<typeof showArtSchema>;
 
-export type AgeRating = "All" | "7+" | "13+" | "16+" | "18+";
+export type AgeRating = z.infer<typeof ageRatingSchema>;
 
-export type Highlight = "New" | "New episodes";
+export type Highlight = z.infer<typeof highlightSchema>;
 
 type ShowBase = {
   id: string;
@@ -39,28 +33,33 @@ type ShowBase = {
   rating: number;
   viewCount: number;
   highlight?: Highlight;
+  /** Drawn fallback artwork, shown when there is no backdrop image. */
   art: ShowArt;
+  /** Uploaded background image (Bunny Storage CDN). */
+  backdropUrl?: string;
 };
 
 /** A title is either a series with episodes or a single film with a runtime. */
 export type Show = ShowBase &
-  (
-    | { format: "series"; episodeCount: number; episodeTitles?: readonly string[] }
-    | { format: "film"; runtimeMinutes: number }
-  );
+  ({ format: "series"; episodeCount: number } | { format: "film"; runtimeMinutes: number });
 
-/** A playable file. Sample media stands in until masters are uploaded to Firebase Storage. */
+/** What the player plays: an HLS playlist from Bunny Stream, or a plain video file. */
 export type VideoSource = {
   url: string;
   durationSeconds: number;
-  credit: string;
+  /** Attribution required by some media licences. */
+  credit?: string;
 };
 
 export type Episode = {
+  season: number;
+  /** Unique within the show, counting across seasons. */
   number: number;
   title: string;
   durationSeconds: number;
   videoUrl: string;
+  thumbnailUrl?: string;
+  credit?: string;
 };
 
 export type SpotlightShow = {

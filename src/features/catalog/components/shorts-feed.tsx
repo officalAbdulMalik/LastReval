@@ -29,6 +29,8 @@ type ShortsFeedProps = {
 export function ShortsFeed({ shorts }: ShortsFeedProps) {
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  // One sound setting for the whole feed: clips start muted (browsers block autoplay with sound).
+  const [isMuted, setIsMuted] = useState(true);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -57,14 +59,19 @@ export function ShortsFeed({ shorts }: ShortsFeedProps) {
             }}
             data-index={index}
             aria-label={`${short.title}: ${short.caption}`}
-            className="flex h-dvh snap-start snap-always items-center justify-center gap-5 px-3 pt-36 pb-4 sm:px-4 md:pb-6 lg:pt-28"
+            className="flex h-dvh snap-start snap-always items-center justify-center gap-5 px-3 pt-20 pb-tabbar sm:px-4 md:pt-36 md:pb-6 lg:pt-28"
           >
             <div
               data-playing={index === activeIndex ? "" : undefined}
               className="relative isolate aspect-9/16 h-full max-w-full overflow-hidden rounded-3xl bg-surface ring-1 ring-foreground/10"
             >
               <div className="absolute inset-0 -z-20">{short.scene}</div>
-              <ShortVideo src={short.videoUrl} isActive={index === activeIndex} />
+              <ShortVideo
+                src={short.videoUrl}
+                isActive={index === activeIndex}
+                isMuted={isMuted}
+                onToggleMute={() => setIsMuted((muted) => !muted)}
+              />
               <div
                 aria-hidden="true"
                 className="absolute inset-0 -z-10 bg-linear-to-b from-transparent from-50% to-black/90"

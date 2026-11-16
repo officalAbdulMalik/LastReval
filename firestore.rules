@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // Lumora Firestore security rules.
-// The catalogue (titles, episodes, video URLs) ships with the app; Firestore holds
-// per-user data and community content. Every write is checked here.
+// Firestore holds the catalogue (published by admins), per-user data and community content.
+// Videos and images live on Bunny; only their URLs are stored here. Every write is checked here.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -18,7 +18,141 @@ service cloud.firestore {
       return id is string && id.matches('^[a-z0-9-]{1,80}$');
     }
 
+    function validPreviewUsage(data) {
+      return data.keys().hasOnly(['windowStart', 'usedSeconds'])
+        && data.windowStart is timestamp
+        && data.usedSeconds is number
+        && data.usedSeconds >= 0
+        && data.usedSeconds <= 86400;
+    }
+
+    // The browser sets the window start from its own clock; allow a few minutes of drift.
+    function freshWindowStart(start) {
+      return start > request.time - duration.value(5, 'm')
+        && start < request.time + duration.value(5, 'm');
+    }
+
+    // Admins are listed in admins/{uid}; that collection is edited only in the Firebase console.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function optionalString(data, key, max) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= max);
+    }
+
+    function optionalInt(data, key, min, max) {
+      return !(key in data) || data[key] == null || (data[key] is int && data[key] >= min && data[key] <= max);
+    }
+
+    function validVideo(video) {
+      return video is map
+        && video.keys().hasOnly(['provider', 'status', 'url', 'thumbnailUrl', 'bunnyVideoId', 'credit'])
+        && video.provider in ['bunny', 'url']
+        && video.status in ['uploading', 'processing', 'ready', 'failed']
+        && video.url is string && video.url.size() <= 500
+        && optionalString(video, 'thumbnailUrl', 500)
+        && optionalString(video, 'bunnyVideoId', 80)
+        && optionalString(video, 'credit', 200);
+    }
+
+    // Published titles and episodes must have a video that has finished encoding.
+    function playable(data) {
+      return data.published == false || (data.video != null && data.video.status == 'ready');
+    }
+
+    function validShow(data) {
+      return data.keys().hasOnly([
+          'title', 'synopsis', 'format', 'genre', 'ageRating', 'year', 'rating', 'viewCount',
+          'creator', 'art', 'backdropUrl', 'highlight', 'featuredLabel', 'featuredOrder', 'topRank',
+          'spotlight', 'published', 'episodeCount', 'runtimeMinutes', 'video', 'mediaCredit',
+          'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.synopsis is string && data.synopsis.size() <= 2000
+        && data.format in ['series', 'film']
+        && data.genre in ['Drama', 'Horror', 'Fantasy', 'Romance', 'Mystery', 'Action', 'Sci-Fi',
+          'Comedy', 'Kids', 'Slice of Life']
+        && data.ageRating in ['All', '7+', '13+', '16+', '18+']
+        && data.year is int && data.year >= 1900 && data.year <= 2100
+        && data.rating is number && data.rating >= 0 && data.rating <= 5
+        && data.viewCount is int && data.viewCount >= 0
+        && data.creator is map && data.creator.name is string && data.creator.name.size() <= 80
+        && data.art is map
+        && data.published is bool
+        && data.spotlight is bool
+        && data.episodeCount is int && data.episodeCount >= 0
+        && optionalString(data, 'backdropUrl', 500)
+        && (!('highlight' in data) || data.highlight == null || data.highlight in ['New', 'New episodes'])
+        && optionalString(data, 'featuredLabel', 40)
+        && optionalInt(data, 'featuredOrder', 1, 100)
+        && optionalInt(data, 'topRank', 1, 10)
+        && optionalInt(data, 'runtimeMinutes', 1, 600)
+        && optionalString(data, 'mediaCredit', 200)
+        && (data.format == 'series' || playable(data))
+        && (!('video' in data) || data.video == null || validVideo(data.video))
+        && data.updatedAt == request.time;
+    }
+
+    function validEpisode(data) {
+      return data.keys().hasOnly(['season', 'number', 'title', 'synopsis', 'durationSeconds',
+          'video', 'published', 'updatedAt'])
+        && data.season is int && data.season >= 1 && data.season <= 99
+        && data.number is int && data.number >= 1 && data.number <= 9999
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.synopsis is string && data.synopsis.size() <= 2000
+        && data.durationSeconds is number && data.durationSeconds >= 0
+        && data.published is bool
+        && (data.video == null || validVideo(data.video))
+        && playable(data)
+        && data.updatedAt == request.time;
+    }
+
+    // ---------- Admins: one empty doc per admin uid ----------
+    match /admins/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // ---------- Catalogue ----------
+    match /shows/{showId} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update: if isAdmin() && isShowId(showId) && validShow(request.resource.data);
+      allow delete: if isAdmin();
+
+      // Doc id = the episode's number within the show (1, 2, 3 … across all seasons).
+      match /episodes/{episodeId} {
+        allow read: if resource.data.published == true || isAdmin();
+        allow create, update: if isAdmin()
+          && validEpisode(request.resource.data)
+          && episodeId == string(request.resource.data.number);
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /shorts/{shortId} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update: if isAdmin()
+        && isShowId(shortId)
+        && request.resource.data.keys().hasOnly(['showId', 'caption', 'order', 'video', 'published', 'updatedAt'])
+        && isShowId(request.resource.data.showId)
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() >= 1
+        && request.resource.data.caption.size() <= 200
+        && request.resource.data.order is int
+        && request.resource.data.published is bool
+        && (request.resource.data.video == null || validVideo(request.resource.data.video))
+        && playable(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // ---------- Users ----------
+    // ---------- Passes: written only by the website's server after Stripe confirms payment ----------
+    match /entitlements/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create: if isOwner(uid)
@@ -30,7 +164,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() <= 60;
-      allow delete: if false;
+      // Viewers can delete their own account and everything in it.
+      allow delete: if isOwner(uid);
 
       // Saved titles: doc id = show id.
       match /myList/{showId} {
@@ -39,6 +174,37 @@ service cloud.firestore {
           && isShowId(showId)
           && request.resource.data.keys().hasOnly(['addedAt'])
           && request.resource.data.addedAt == request.time;
+      }
+
+      // Viewer preferences, one document per group (currently only "playback").
+      match /settings/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && docId == 'playback'
+          && request.resource.data.keys().hasOnly(['autoplayNext', 'shortsStartMuted', 'updatedAt'])
+          && request.resource.data.autoplayNext is bool
+          && request.resource.data.shortsStartMuted is bool
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(uid);
+      }
+
+      // Free-preview minutes used in the current 24-hour window, shared by every video.
+      // Within a window the count only grows; a new window can start only once the old one is over.
+      match /usage/{docId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && docId == 'preview'
+          && validPreviewUsage(request.resource.data)
+          && freshWindowStart(request.resource.data.windowStart);
+        allow update: if isOwner(uid)
+          && docId == 'preview'
+          && validPreviewUsage(request.resource.data)
+          && (
+            (request.resource.data.windowStart == resource.data.windowStart
+              && request.resource.data.usedSeconds >= resource.data.usedSeconds)
+            || (request.time >= resource.data.windowStart + duration.value(24, 'h')
+              && freshWindowStart(request.resource.data.windowStart))
+          );
       }
 
       // Watch progress: doc id = show id.

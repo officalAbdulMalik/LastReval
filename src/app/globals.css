@@ -256,3 +256,12 @@ body {
 summary::-webkit-details-marker {
   display: none;
 }
+
+/* Phones: room for the bottom tab bar, clear of the iPhone home indicator. */
+@utility pb-tabbar {
+  padding-bottom: calc(var(--spacing) * 24 + env(safe-area-inset-bottom));
+}
+
+@utility bottom-tabbar {
+  bottom: calc(var(--spacing) * 3 + env(safe-area-inset-bottom));
+}

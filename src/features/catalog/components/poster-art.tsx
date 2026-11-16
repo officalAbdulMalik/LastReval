@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 type PosterArtProps = {
   art: ShowArt;
+  imageUrl?: string;
   frame: SceneFrame;
   /** Set false when the card already shows its own play button. */
   playOnHover?: boolean;
@@ -19,7 +20,14 @@ type PosterArtProps = {
  * Show artwork card. Inside a `group` link it lifts, glows, comes to life
  * (the scene animates) and shows a play button on hover.
  */
-export function PosterArt({ art, frame, playOnHover = true, className, children }: PosterArtProps) {
+export function PosterArt({
+  art,
+  imageUrl,
+  frame,
+  playOnHover = true,
+  className,
+  children,
+}: PosterArtProps) {
   return (
     <span
       className={cn(
@@ -27,7 +35,7 @@ export function PosterArt({ art, frame, playOnHover = true, className, children 
         className,
       )}
     >
-      <ShowScene art={art} frame={frame} />
+      <ShowScene art={art} imageUrl={imageUrl} frame={frame} />
       <span
         aria-hidden="true"
         className="absolute inset-0 bg-linear-to-b from-transparent from-50% to-black/90"

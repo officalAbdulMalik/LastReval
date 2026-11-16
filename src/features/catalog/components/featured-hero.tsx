@@ -15,10 +15,10 @@ export function FeaturedHero({ featured }: FeaturedHeroProps) {
       <>
         {/* Wide art on desktop; a tall crop keeps the subject in view on phones. */}
         <div className="absolute inset-0 hidden sm:block">
-          <ShowScene art={item.show.art} frame="wide" />
+          <ShowScene art={item.show.art} imageUrl={item.show.backdropUrl} frame="wide" />
         </div>
         <div className="absolute inset-0 sm:hidden">
-          <ShowScene art={item.show.art} frame="tall" />
+          <ShowScene art={item.show.art} imageUrl={item.show.backdropUrl} frame="tall" />
         </div>
       </>
     ),

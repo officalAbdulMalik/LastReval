@@ -19,7 +19,12 @@ export function ShowCard({ show }: ShowCardProps) {
       href={`${ROUTES.title}/${show.id}`}
       className="group relative flex flex-col gap-3 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
     >
-      <PosterArt art={show.art} frame="tall" className="aspect-2/3 rounded-2xl">
+      <PosterArt
+        art={show.art}
+        imageUrl={show.backdropUrl}
+        frame="tall"
+        className="aspect-2/3 rounded-2xl"
+      >
         <HighlightBadge highlight={show.highlight} />
         <span className="absolute top-3 right-3 rounded-md border border-foreground/30 bg-background/50 px-1.5 py-0.5 text-xs font-bold backdrop-blur-sm">
           {show.ageRating}

@@ -50,7 +50,7 @@ export function PlayerControls(props: PlayerControlsProps) {
         {props.subtitle ? <p className="text-sm text-bright">{props.subtitle}</p> : null}
       </div>
 
-      <label className="relative flex h-5 items-center">
+      <label className="relative flex h-8 items-center">
         <span className="sr-only">Seek</span>
         <span className="absolute inset-x-0 h-1 rounded-full bg-foreground/25" />
         <span
@@ -65,7 +65,7 @@ export function PlayerControls(props: PlayerControlsProps) {
           value={Math.floor(props.currentTime)}
           onChange={(event) => props.onSeek(Number(event.target.value))}
           aria-valuetext={`${formatClock(props.currentTime)} of ${formatClock(props.durationSeconds)}`}
-          className="relative range-thumb h-5 w-full cursor-pointer appearance-none bg-transparent focus-visible:outline-2 focus-visible:outline-accent"
+          className="relative range-thumb h-8 w-full cursor-pointer appearance-none bg-transparent focus-visible:outline-2 focus-visible:outline-accent"
         />
       </label>
 

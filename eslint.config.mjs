@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Flutter app: linted with `flutter analyze`.
+    "mobile/**",
   ]),
 ]);
 

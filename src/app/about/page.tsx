@@ -17,7 +17,7 @@ const PILLARS: readonly { icon: IconName; title: string; body: string }[] = [
   {
     icon: "film",
     title: "Original and only here",
-    body: "Every series and film is made for Lumora, by independent studios and storytellers we love.",
+    body: "Every series and film is made for LastReveal, by independent studios and storytellers we love.",
   },
   {
     icon: "tv",

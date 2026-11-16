@@ -37,6 +37,7 @@ export function ShortActions({ shortId, showId, title, watchHref }: ShortActions
   const [isCopied, setIsCopied] = useState(false);
   const isSaved = myList.showIds.includes(showId);
   const signInHref = `${ROUTES.signIn}?next=${ROUTES.shorts}`;
+  const likesLabel = `${like.count} ${like.count === 1 ? "like" : "likes"}`;
 
   const share = async () => {
     const url = new URL(watchHref, window.location.origin).toString();
@@ -54,7 +55,7 @@ export function ShortActions({ shortId, showId, title, watchHref }: ShortActions
         <button
           type="button"
           aria-pressed={like.isLiked}
-          aria-label={`${like.isLiked ? "Unlike" : "Like"} (${like.count} likes)`}
+          aria-label={`${like.isLiked ? "Unlike" : "Like"} (${likesLabel})`}
           onClick={() => void like.toggle()}
           className={RAIL_ITEM}
         >
@@ -64,7 +65,7 @@ export function ShortActions({ shortId, showId, title, watchHref }: ShortActions
       ) : (
         <Link
           href={signInHref}
-          aria-label={`Sign in to like (${like.count} likes)`}
+          aria-label={`Sign in to like (${likesLabel})`}
           className={RAIL_ITEM}
         >
           <RailIcon icon="heart" />

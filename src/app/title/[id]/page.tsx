@@ -8,13 +8,16 @@ import { ShowRow } from "@/features/catalog/components/show-row";
 import { TitleDetails } from "@/features/catalog/components/title-details";
 import { TitleHero } from "@/features/catalog/components/title-hero";
 import { getAllShows, getWatchData } from "@/features/catalog/services/catalog.service";
+import { STATIC_PARAM_PLACEHOLDER } from "@/lib/constants";
 import { CommentSection } from "@/features/social/components/comment-section";
 
 type Params = PageProps<"/title/[id]">["params"];
 
 export async function generateStaticParams() {
   const shows = await getAllShows();
-  return shows.map((show) => ({ id: show.id }));
+  return shows.length > 0
+    ? shows.map((show) => ({ id: show.id }))
+    : [{ id: STATIC_PARAM_PLACEHOLDER }];
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {

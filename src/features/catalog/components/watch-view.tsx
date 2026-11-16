@@ -30,7 +30,7 @@ export function WatchView({ data }: WatchViewProps) {
       : undefined;
 
   return (
-    <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-14 px-4 pt-36 pb-24 sm:px-8 lg:px-14">
+    <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-10 px-4 pt-24 pb-24 sm:gap-14 sm:px-8 md:pt-36 lg:px-14">
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <WatchPlayer
@@ -41,7 +41,7 @@ export function WatchView({ data }: WatchViewProps) {
             src={video.url}
             durationSeconds={video.durationSeconds}
             credit={video.credit}
-            poster={<ShowScene art={show.art} frame="wide" />}
+            poster={<ShowScene art={show.art} imageUrl={show.backdropUrl} frame="wide" />}
             next={
               nextEpisode
                 ? {

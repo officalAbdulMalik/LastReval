@@ -1,8 +1,8 @@
-# Lumora — Software Requirements Document (SRD)
+# LastReveal — Software Requirements Document (SRD)
 
 |                      |                                                                                                                             |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **Product**          | Lumora — streaming platform for original dramas, films, series and Shorts                                                   |
+| **Product**          | LastReveal — streaming platform for original dramas, films, series and Shorts                                               |
 | **Clients**          | Web (Next.js) · iOS app · Android app                                                                                       |
 | **Backend**          | Firebase (Authentication, Cloud Firestore, Cloud Storage, Hosting/App Hosting, Cloud Functions, Analytics, Cloud Messaging) |
 | **Document version** | 1.0 — MVP                                                                                                                   |
@@ -14,11 +14,11 @@
 
 ### 1.1 Purpose
 
-This document defines what Lumora must do (functional requirements), how well it must do it (non-functional requirements), the data it stores, and how the web and mobile apps share one Firebase backend. It is the single reference for design, engineering, QA and product.
+This document defines what LastReveal must do (functional requirements), how well it must do it (non-functional requirements), the data it stores, and how the web and mobile apps share one Firebase backend. It is the single reference for design, engineering, QA and product.
 
 ### 1.2 Product summary
 
-Lumora is a watch-only streaming service. Viewers browse a catalogue of **series** (short episodes) and **films**, watch them in a full-featured player, scroll a vertical **Shorts** feed, save titles to **My List**, resume where they left off, and join the conversation in **comments**. Watching is free and needs no account; an account unlocks personal features.
+LastReveal is a watch-only streaming service. Viewers browse a catalogue of **series** (short episodes) and **films**, watch them in a full-featured player, scroll a vertical **Shorts** feed, save titles to **My List**, resume where they left off, and join the conversation in **comments**. Watching is free and needs no account; an account unlocks personal features.
 
 ### 1.3 In scope (MVP)
 
@@ -48,7 +48,7 @@ Paid plans and billing, multiple profiles per account, downloads/offline, admin 
 | --------------------- | ----------------- | -------------------------------------------------------------------------------------- |
 | **Guest**             | Not signed in     | Browse, search, watch, view Shorts, read comments                                      |
 | **Viewer**            | Signed-in account | Everything a guest can do + My List, progress sync, comment, like Shorts, account page |
-| **Admin** _(phase 2)_ | Lumora staff      | Manage catalogue, media, featured rows, moderate comments                              |
+| **Admin** _(phase 2)_ | LastReveal staff  | Manage catalogue, media, featured rows, moderate comments                              |
 
 ---
 
@@ -193,19 +193,41 @@ Each requirement has an ID, priority (**M**ust / **S**hould / **C**ould), the pl
 | ACC-03 | Help centre FAQ with contact email.                                         | M   | ✅  |
 | ACC-04 | About, Terms and Privacy pages (legal text must be reviewed before launch). | M   | 🟡  |
 
+### 4.10 Passes and payments (website) — `PAY`
+
+Pricing follows the short-drama and streaming norm: free sampling, then a cheap no-commitment pass or a monthly plan. Payments run through Stripe Checkout (hosted by Stripe; card details never reach LastReveal).
+
+| ID     | Requirement                                                                                                                                                                                                                                             | Pri | Web |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | --- |
+| PAY-01 | Without a pass, viewers get 3 free minutes per 24 hours (`NEXT_PUBLIC_FREE_PREVIEW_SECONDS`), shared by every film and episode; only time actually watched counts. Kept on the account when signed in, in the browser when signed out. Shorts are free. | M   | ✅  |
+| PAY-02 | When the free minutes run out the player stops and a dialog asks the viewer to get a pass; its button opens the Plans page.                                                                                                                             | M   | ✅  |
+| PAY-03 | Daily Pass: $1.09, one-off payment, 24 hours of full access; buying again adds 24 hours.                                                                                                                                                                | M   | ✅  |
+| PAY-04 | Monthly Pass: $19.99 a month, auto-renewing Stripe subscription; cancelling keeps access to the end of the paid month.                                                                                                                                  | M   | ✅  |
+| PAY-05 | Plans page with both passes and FAQ; "Get a pass" in the header for viewers without one.                                                                                                                                                                | M   | ✅  |
+| PAY-06 | Account shows the pass, when it ends or renews, and opens Stripe's billing portal for the Monthly Pass.                                                                                                                                                 | M   | ✅  |
+| PAY-07 | A pass is recorded from the success page and from Stripe's webhook, counted once per checkout.                                                                                                                                                          | M   | ✅  |
+| PAY-08 | Video URLs are signed (Bunny token authentication) so the preview limit can't be bypassed by copying the stream URL.                                                                                                                                    | S   | ⬜  |
+| PAY-09 | Passes in the mobile apps (Apple and Google require in-app purchase for digital content bought in an app).                                                                                                                                              | S   | ⬜  |
+
 ---
 
 ## 5. Mobile apps (iOS and Android)
 
 The apps use the same Firebase project, data model and security rules as the web.
 
-### 5.1 Recommended stack
+### 5.1 Stack (decided)
 
-| Option                            | Notes                                                                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **Flutter** (recommended)         | One codebase for iOS + Android; FlutterFire covers Auth, Firestore, Storage, Analytics, FCM; `video_player`/`better_player` for HLS. |
-| React Native (Expo)               | Shares TypeScript types with the web; `expo-video`, `@react-native-firebase/*`.                                                      |
-| Native (SwiftUI + Kotlin/Compose) | Best platform fidelity; two codebases.                                                                                               |
+The apps are built with **Flutter** in `mobile/` (one codebase for iOS and Android). Code rules and
+architecture are in [`mobile/AGENTS.md`](../mobile/AGENTS.md).
+
+| Concern          | Choice                                                                       |
+| ---------------- | ---------------------------------------------------------------------------- |
+| State management | **Bloc** (`flutter_bloc`): Cubits for simple state, Blocs for streams        |
+| Navigation       | `go_router` with deep links matching the web URLs                            |
+| Dependencies     | `RepositoryProvider` (feature-first, layered: presentation/bloc/domain/data) |
+| Backend          | FlutterFire: Auth, Firestore, Storage, Analytics, Crashlytics, FCM           |
+| Video            | `video_player` (MP4 now, HLS in phase 2)                                     |
+| Testing          | `flutter_test`, `bloc_test`, `mocktail`, `integration_test`                  |
 
 ### 5.2 App screens
 
@@ -244,6 +266,11 @@ users/{uid}
 users/{uid}/myList/{showId}
   addedAt: timestamp (server)
 
+users/{uid}/settings/playback
+  autoplayNext: bool (default true)
+  shortsStartMuted: bool (default true)
+  updatedAt: timestamp (server)
+
 users/{uid}/progress/{showId}
   episode: int (0 for films)
   position: number (seconds)
@@ -258,18 +285,42 @@ shows/{showId}/comments/{commentId}
 
 shorts/{shortId}/likes/{uid}
   createdAt: timestamp (server)
+
+admins/{uid}                       (empty doc; added in the Firebase console only)
+
+shows/{showId}                     the catalogue, written by admins
+  title (1–120), synopsis (≤2000), format: series|film, genre, ageRating, year, rating (0–5),
+  viewCount, creator { name, initials }, art (drawn fallback), backdropUrl?,
+  highlight?, featuredLabel?, featuredOrder?, topRank? (1–10), spotlight: bool,
+  published: bool, episodeCount (published episodes), runtimeMinutes? (films),
+  video? (films), mediaCredit?, updatedAt: timestamp (server)
+
+shows/{showId}/episodes/{number}   doc id = number (1, 2, 3 … across all seasons)
+  season (≥1), number, title, synopsis, durationSeconds, video?, published, updatedAt
+
+shorts/{shortId}
+  showId, caption (1–200), order, video?, published, updatedAt
+
+video (embedded map)
+  provider: bunny|url, status: uploading|processing|ready|failed, url (HLS playlist or file),
+  thumbnailUrl?, bunnyVideoId?, credit?
 ```
 
-### 6.2 Collections planned (phase 2)
+Viewers only see documents with `published: true`; an episode, film or Short can only be published once its `video.status` is `ready`.
+
+Passes (written only by the website's server after Stripe confirms a payment):
 
 ```
-titles/{titleId}            title, synopsis, format, genre, year, ageRating, rating,
-                            viewCount, art, creatorId, published, featuredRank
-titles/{titleId}/episodes/{n}   title, durationSeconds, media { hls, mp4, captions[] }
-shorts/{shortId}            titleId, caption, media, publishedAt, likeCount (counter)
+entitlements/{uid}            plan ('daily'|'monthly'), expiresAt, cancelAtPeriodEnd,
+                              customerId, subscriptionId, updatedAt
+billingSessions/{sessionId}   uid, plan, countedAt   (server only: stops a payment counting twice)
+```
+
+### 6.2 Collections planned (later)
+
+```
 creators/{creatorId}        name, avatar
 reports/{reportId}          target, reason, reporterUid, status
-admins/{uid}                role
 ```
 
 Use distributed counters or Cloud Functions to maintain `likeCount` / `commentCount` at scale (the MVP counts like documents directly).
@@ -280,14 +331,19 @@ Use distributed counters or Cloud Functions to maintain `likeCount` / `commentCo
 - My List and progress documents are owner-only, keys whitelisted, numbers validated, show ids must match `^[a-z0-9-]{1,80}$`.
 - Comments: public read; create only as yourself with whitelisted keys and 1–500 characters; no edits; delete only your own.
 - Likes: public read; create/delete only the document named after your own uid.
+- Catalogue (`shows`, `episodes`, `shorts`): anyone reads published documents; only uids listed in `admins/{uid}` read drafts and write, with every field validated and publishing blocked until the video is ready.
+- `admins`: a user can read only their own entry; nobody can write it from an app.
+- `entitlements`: a user can read only their own pass; nobody can write it from an app (the server uses the Admin SDK). `billingSessions` is closed to apps entirely.
 - Everything else is denied.
 
-### 6.4 Storage (phase 2)
+### 6.4 Media storage (Bunny)
+
+Firebase stays on the free Spark plan; media lives on Bunny.net:
 
 ```
-media/{titleId}/{episode}/master.mp4        (admin write only)
-media/{titleId}/{episode}/hls/…             (generated by transcoding)
-artwork/{titleId}/poster.jpg | backdrop.jpg (admin write, public read)
+Bunny Stream library   one video per episode / film / Short → encoded to adaptive HLS
+                       (360p–1080p, 4–6 s chunks) → https://<stream-cdn>/<videoId>/playlist.m3u8
+Bunny Storage zone     backdrops/<showId>-<timestamp>.<ext> → served by its pull zone CDN
 ```
 
 ---
@@ -342,8 +398,11 @@ Web reads `NEXT_PUBLIC_FIREBASE_*` variables (see `.env.example`). Mobile apps u
 
 ### 8.2 Video
 
-- **MVP:** progressive MP4 via HTTPS. Sample media: Blender Foundation open movies (CC BY 3.0) — credit shown under the player and on the About page.
-- **Phase 2:** upload masters to Cloud Storage → transcode to HLS (Google Transcoder API or Mux) → serve via CDN → store manifest URLs on each episode document.
+- **Upload (admin, `/admin`):** the Bunny Stream API key and storage password are server-only environment variables (`BUNNY_STREAM_API_KEY`, `BUNNY_STORAGE_PASSWORD`). Server Actions on the website check that the caller is an admin (by reading their `admins/{uid}` document with their own Firebase ID token), then create the video on Bunny and return a signature valid for that one video. The browser uploads the file straight to Bunny in resumable chunks (tus), so large videos never pass through the website's server. Encoding is followed through a Server Action, and the item is marked `ready` in Firestore with its real duration. Background images (up to 5 MB) are sent to Bunny Storage through a Server Action.
+- **Playback:** adaptive HLS from Bunny's CDN. Safari, iOS and Android play it natively; other browsers use `hls.js`. Plain MP4 links still work.
+- **Freshness:** the website caches the catalogue for about a minute; the app re-reads it after a minute and uses Firestore's offline cache.
+- **Notifications:** the app subscribes to the topic `show-<showId>` for each title in My List. Admins send "new episode" messages to that topic from the Firebase console (optionally with custom data `showId` so tapping opens the title).
+- **Known limits on the free plan:** encoding is only followed while an admin page is open (reopening resumes it); playback links are public (enable Bunny token authentication once a server step exists); notifications are sent manually.
 
 ### 8.3 Hosting
 

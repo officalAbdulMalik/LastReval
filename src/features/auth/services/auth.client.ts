@@ -22,13 +22,27 @@ const FRIENDLY_ERRORS: Record<string, string> = {
   "auth/too-many-requests": "Too many attempts. Wait a minute and try again.",
   "auth/network-request-failed": "You seem to be offline. Check your connection.",
   "auth/popup-closed-by-user": "Google sign-in was closed before it finished.",
+  "auth/cancelled-popup-request": "Google sign-in was closed before it finished.",
+  "auth/popup-blocked":
+    "Your browser blocked the Google sign-in window. Allow pop-ups and try again.",
+  "auth/unauthorized-domain":
+    "Google sign-in isn’t enabled for this web address yet. Use email for now.",
+  "auth/account-exists-with-different-credential":
+    "You already have an account with this email. Sign in with your password instead.",
+  "auth/user-disabled": "This account has been disabled. Contact support for help.",
   "auth/operation-not-allowed": "This sign-in method isn’t enabled yet.",
+  "permission-denied": "We couldn’t set up your profile. Please try again.",
 };
 
 /** Converts Firebase errors into a message that is safe to show users. */
 export function authErrorMessage(error: unknown): string {
   const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
-  return FRIENDLY_ERRORS[code] ?? "Something went wrong. Please try again.";
+  const message = FRIENDLY_ERRORS[code];
+  if (message) return message;
+
+  // Unknown cases: keep the technical code in the console for diagnosis, never on screen.
+  console.error("Unhandled auth error", code || error);
+  return "Something went wrong. Please try again.";
 }
 
 function requireFirebase() {
@@ -60,6 +74,8 @@ export async function signUp({ displayName, email, password }: SignUpInput): Pro
   const { auth } = requireFirebase();
   const { user } = await createUserWithEmailAndPassword(auth, email, password);
   await updateProfile(user, { displayName });
+  // Profile updates don't notify listeners; a token refresh makes the new name show at once.
+  await user.getIdToken(true);
   await ensureProfile(user, displayName);
 }
 
@@ -77,4 +93,12 @@ export async function resetPassword(email: string): Promise<void> {
 export async function signOut(): Promise<void> {
   const { auth } = requireFirebase();
   await firebaseSignOut(auth);
+}
+
+/** The signed-in user's Firebase ID token, which Server Actions use to identify the caller. */
+export async function getIdToken(): Promise<string> {
+  const { auth } = requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw Object.assign(new Error("Not signed in"), { code: "auth/no-current-user" });
+  return user.getIdToken();
 }

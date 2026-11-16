@@ -9,6 +9,7 @@ import {
   getEpisodes,
   getWatchData,
 } from "@/features/catalog/services/catalog.service";
+import { STATIC_PARAM_PLACEHOLDER } from "@/lib/constants";
 
 type Params = PageProps<"/watch/[id]/[episode]">["params"];
 
@@ -22,7 +23,8 @@ export async function generateStaticParams() {
       })),
     ),
   );
-  return params.flat();
+  const all = params.flat();
+  return all.length > 0 ? all : [{ id: STATIC_PARAM_PLACEHOLDER, episode: "1" }];
 }
 
 async function load(params: Params) {

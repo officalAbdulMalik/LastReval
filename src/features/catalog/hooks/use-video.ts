@@ -66,6 +66,12 @@ export function useVideo(videoRef: RefObject<HTMLVideoElement | null>, fallbackD
     }
   };
 
+  const play = () => {
+    void videoRef.current?.play().catch(() => setIsPlaying(false));
+  };
+
+  const pause = () => videoRef.current?.pause();
+
   const seek = (seconds: number) => {
     const video = videoRef.current;
     if (!video) return;
@@ -94,6 +100,8 @@ export function useVideo(videoRef: RefObject<HTMLVideoElement | null>, fallbackD
     duration,
     isMuted,
     toggle,
+    play,
+    pause,
     seek,
     toggleMute,
     retry,

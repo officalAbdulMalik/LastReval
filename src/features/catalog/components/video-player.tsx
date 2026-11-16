@@ -5,7 +5,10 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 
 import { Icon } from "@/components/ui/icon";
 import { PlayerControls } from "@/features/catalog/components/player-controls";
+import { usePauseOnHide } from "@/features/catalog/hooks/use-pause-on-hide";
 import { useVideo } from "@/features/catalog/hooks/use-video";
+import { useVideoSource } from "@/features/catalog/hooks/use-video-source";
+import { formatClock } from "@/lib/format-duration";
 import { cn } from "@/lib/utils";
 
 const SKIP_SECONDS = 10;
@@ -13,6 +16,17 @@ const HIDE_CONTROLS_MS = 2500;
 const PROGRESS_EVERY_SECONDS = 10;
 /** Don't resume into the last few seconds; start over instead. */
 const RESUME_TAIL_SECONDS = 5;
+/** Longer jumps between time updates are seeks, not watching, so they use no preview time. */
+const MAX_WATCH_STEP_SECONDS = 1.5;
+
+/** The free preview for viewers without a pass: one allowance shared by every video. */
+type Preview = {
+  remainingSeconds: number;
+  /** Seconds just watched. */
+  onUse: (seconds: number) => void;
+  /** The allowance ran out, or the viewer tried to play with none left. */
+  onEnded: () => void;
+};
 
 type VideoPlayerProps = {
   title: string;
@@ -27,16 +41,35 @@ type VideoPlayerProps = {
   startAt?: number;
   /** Called every few seconds while playing, and on pause/end. */
   onProgress?: (positionSeconds: number, durationSeconds: number) => void;
+  /** Omit for no limit. At zero left, playback stops and `lockedOverlay` shows. */
+  preview?: Preview;
+  /** Shown over the video once the free preview is used up. */
+  lockedOverlay?: ReactNode;
 };
 
 export function VideoPlayer(props: VideoPlayerProps) {
-  const { title, subtitle, src, poster, credit, next, startAt, onProgress } = props;
+  const {
+    title,
+    subtitle,
+    src,
+    poster,
+    credit,
+    next,
+    startAt,
+    onProgress,
+    preview,
+    lockedOverlay,
+  } = props;
   const frameRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hideTimer = useRef<number | undefined>(undefined);
   const lastReported = useRef(0);
   const hasResumed = useRef(false);
+  const lastTime = useRef<number | null>(null);
+  const wasLocked = useRef(false);
   const video = useVideo(videoRef, props.durationSeconds);
+  usePauseOnHide(videoRef);
+  useVideoSource(videoRef, src);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
 
@@ -46,13 +79,42 @@ export function VideoPlayer(props: VideoPlayerProps) {
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
+  const { duration, currentTime, isPlaying, hasStarted, hasEnded, hasMetadata, pause, seek } =
+    video;
+  const isLocked = preview !== undefined && preview.remainingSeconds <= 0;
+  const onPreviewUse = preview?.onUse;
+  const onPreviewEnded = preview?.onEnded;
+
+  // Count only time actually watched against the free preview.
+  useEffect(() => {
+    const last = lastTime.current;
+    lastTime.current = currentTime;
+    if (!onPreviewUse || !isPlaying || last === null) return;
+    const watched = currentTime - last;
+    if (watched > 0 && watched <= MAX_WATCH_STEP_SECONDS) onPreviewUse(watched);
+  }, [currentTime, isPlaying, onPreviewUse]);
+
+  // The preview ran out: stop, leave fullscreen so the page's dialog can show, and tell the page.
+  useEffect(() => {
+    if (isLocked && isPlaying) pause();
+  }, [isLocked, isPlaying, pause]);
+  useEffect(() => {
+    if (isLocked && !wasLocked.current) {
+      if (document.fullscreenElement) void document.exitFullscreen();
+      onPreviewEnded?.();
+    }
+    wasLocked.current = isLocked;
+  }, [isLocked, onPreviewEnded]);
+
+  const toggle = isLocked ? () => onPreviewEnded?.() : video.toggle;
+
   // Resume once, as soon as the real duration is known.
-  const { duration, currentTime, isPlaying, hasEnded, hasStarted, hasMetadata, seek } = video;
   useEffect(() => {
     if (hasResumed.current || !startAt || !hasMetadata) return;
     hasResumed.current = true;
     // Never jump once the viewer has already pressed play.
-    if (!hasStarted && startAt < duration - RESUME_TAIL_SECONDS) seek(startAt);
+    if (hasStarted || startAt >= duration - RESUME_TAIL_SECONDS) return;
+    seek(startAt);
   }, [startAt, duration, hasStarted, hasMetadata, seek]);
 
   // Report progress periodically while playing, and whenever playback stops.
@@ -77,11 +139,12 @@ export function VideoPlayer(props: VideoPlayerProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isLocked) return;
     const actions: Record<string, () => void> = {
-      " ": video.toggle,
-      k: video.toggle,
-      ArrowLeft: () => video.seek(video.currentTime - SKIP_SECONDS),
-      ArrowRight: () => video.seek(video.currentTime + SKIP_SECONDS),
+      " ": toggle,
+      k: toggle,
+      ArrowLeft: () => seek(video.currentTime - SKIP_SECONDS),
+      ArrowRight: () => seek(video.currentTime + SKIP_SECONDS),
       m: video.toggleMute,
       f: toggleFullscreen,
     };
@@ -121,10 +184,9 @@ export function VideoPlayer(props: VideoPlayerProps) {
         </div>
         <video
           ref={videoRef}
-          src={src}
           preload="metadata"
           playsInline
-          onClick={video.toggle}
+          onClick={toggle}
           className={cn(
             "absolute inset-0 size-full object-contain transition-opacity duration-500",
             video.hasStarted ? "opacity-100" : "opacity-0",
@@ -152,7 +214,15 @@ export function VideoPlayer(props: VideoPlayerProps) {
           </div>
         ) : null}
 
-        {!video.isPlaying && !video.isBuffering && !video.hasError ? (
+        {preview && !isLocked && video.hasStarted ? (
+          <span className="pointer-events-none absolute top-3 left-3 z-10 rounded-full bg-background/70 px-3 py-1 text-xs font-bold backdrop-blur-md sm:top-5 sm:left-5">
+            Free preview · {formatClock(preview.remainingSeconds)} left
+          </span>
+        ) : null}
+
+        {isLocked ? lockedOverlay : null}
+
+        {!isLocked && !video.isPlaying && !video.isBuffering && !video.hasError ? (
           <button
             type="button"
             onClick={video.toggle}
@@ -186,9 +256,9 @@ export function VideoPlayer(props: VideoPlayerProps) {
           isMuted={video.isMuted}
           isFullscreen={isFullscreen}
           nextHref={next?.href}
-          onToggle={video.toggle}
-          onSeek={video.seek}
-          onSkip={(direction) => video.seek(video.currentTime + direction * SKIP_SECONDS)}
+          onToggle={toggle}
+          onSeek={seek}
+          onSkip={(direction) => seek(video.currentTime + direction * SKIP_SECONDS)}
           onToggleMute={video.toggleMute}
           onToggleFullscreen={toggleFullscreen}
         />

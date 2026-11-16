@@ -51,10 +51,10 @@ export function SpotlightBanner({ spotlight }: SpotlightBannerProps) {
     >
       <div data-playing="" className="absolute inset-0 -z-10">
         <div className="absolute inset-0 hidden sm:block">
-          <ShowScene art={show.art} frame="wide" />
+          <ShowScene art={show.art} imageUrl={show.backdropUrl} frame="wide" />
         </div>
         <div className="absolute inset-0 sm:hidden">
-          <ShowScene art={show.art} frame="tall" />
+          <ShowScene art={show.art} imageUrl={show.backdropUrl} frame="tall" />
         </div>
       </div>
       <div

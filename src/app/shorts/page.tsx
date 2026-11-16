@@ -7,7 +7,7 @@ import { ROUTES } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Shorts",
-  description: "Quick vertical clips from your favourite Lumora series and films.",
+  description: "Quick vertical clips from your favourite LastReveal series and films.",
 };
 
 export default async function ShortsPage() {
@@ -21,7 +21,7 @@ export default async function ShortsPage() {
     creator: short.show.creator,
     videoUrl: short.videoUrl,
     watchHref: `${ROUTES.watch}/${short.show.id}`,
-    scene: <ShowScene art={short.show.art} frame="tall" />,
+    scene: <ShowScene art={short.show.art} imageUrl={short.show.backdropUrl} frame="tall" />,
   }));
 
   return (

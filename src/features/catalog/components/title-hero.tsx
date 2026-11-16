@@ -20,10 +20,10 @@ export function TitleHero({ show }: TitleHeroProps) {
     >
       <div data-playing="" className="absolute inset-0 -z-10 motion-safe:animate-ken-burns">
         <div className="absolute inset-0 hidden sm:block">
-          <ShowScene art={show.art} frame="wide" />
+          <ShowScene art={show.art} imageUrl={show.backdropUrl} frame="wide" />
         </div>
         <div className="absolute inset-0 sm:hidden">
-          <ShowScene art={show.art} frame="tall" />
+          <ShowScene art={show.art} imageUrl={show.backdropUrl} frame="tall" />
         </div>
       </div>
       <div
@@ -48,7 +48,9 @@ export function TitleHero({ show }: TitleHeroProps) {
           {show.title}
         </h1>
         <ShowMeta show={show} />
-        <p className="max-w-2xl text-lg leading-relaxed text-bright">{show.synopsis}</p>
+        <p className="max-w-2xl text-base leading-relaxed text-bright sm:text-lg">
+          {show.synopsis}
+        </p>
         <p className="text-sm text-soft">
           Created by <span className="font-semibold text-foreground">{show.creator.name}</span>
         </p>

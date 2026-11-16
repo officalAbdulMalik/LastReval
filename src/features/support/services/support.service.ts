@@ -56,7 +56,7 @@ const FAQ_GROUPS: readonly FaqGroup[] = [
 const TERMS: readonly LegalSection[] = [
   {
     heading: "Using the service",
-    body: "Lumora is a personal streaming service. You may watch titles for your own, non-commercial use on devices linked to your account.",
+    body: "LastReveal is a personal streaming service. You may watch titles for your own, non-commercial use on devices linked to your account.",
   },
   {
     heading: "Your account",
@@ -68,7 +68,7 @@ const TERMS: readonly LegalSection[] = [
   },
   {
     heading: "Content",
-    body: "Titles, artwork and other content are owned by Lumora or its partners and may not be copied, redistributed or shown publicly.",
+    body: "Titles, artwork and other content are owned by LastReveal or its partners and may not be copied, redistributed or shown publicly.",
   },
   {
     heading: "Changes to these terms",

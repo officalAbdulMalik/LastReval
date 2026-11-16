@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+
+import { PageContainer } from "@/components/layout/page-container";
+import { AdminGate } from "@/features/admin/components/admin-gate";
+import { AdminSessionProvider } from "@/features/admin/components/admin-session-provider";
+import { bunnyUploadsConfigured } from "@/features/admin/services/bunny.service";
+
+// The admin depends on the signed-in account and live Firestore data, so navigations into it
+// are allowed to wait rather than render instantly from a prerendered shell.
+export const instant = false;
+
+export const metadata: Metadata = {
+  title: { template: "%s · Admin", default: "Admin" },
+  description: "Publish titles, episodes and Shorts.",
+  robots: { index: false, follow: false },
+};
+
+/** The admin area. Bunny keys stay on the server; the client only learns whether uploads work. */
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  return (
+    <PageContainer>
+      <AdminSessionProvider uploadsEnabled={bunnyUploadsConfigured}>
+        <AdminGate>{children}</AdminGate>
+      </AdminSessionProvider>
+    </PageContainer>
+  );
+}

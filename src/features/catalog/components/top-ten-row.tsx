@@ -28,12 +28,13 @@ export function TopTenRow({ shows, heading = "Top 10 this week", link }: TopTenR
             >
               <span
                 aria-hidden="true"
-                className="-mr-4 font-display text-9xl leading-none font-extrabold tracking-tighter text-outline transition-colors duration-300 group-hover:text-outline-accent"
+                className="mr-2 font-display text-8xl leading-none font-extrabold tracking-tighter text-outline transition-colors duration-300 group-hover:text-outline-accent sm:-mr-4 sm:text-9xl"
               >
                 {rank}
               </span>
               <PosterArt
                 art={show.art}
+                imageUrl={show.backdropUrl}
                 frame="tall"
                 className="aspect-2/3 w-40 rounded-2xl sm:w-48"
               >

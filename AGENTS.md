@@ -10,7 +10,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Project Code Rules
 
-These rules apply to every code, design, and content change in this project. Follow them every time, without being reminded.
+These rules apply to every code, design, and content change in the **web app** (everything outside `mobile/`). Follow them every time, without being reminded.
+
+> **Mobile app:** the Flutter app in `mobile/` follows its own rules in [`mobile/AGENTS.md`](mobile/AGENTS.md). Product requirements for both apps are in [`docs/SRD.md`](docs/SRD.md).
 
 You are a senior full-stack developer. Write production-quality, maintainable code.
 

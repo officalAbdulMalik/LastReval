@@ -29,6 +29,7 @@ export function ContinueWatchingRow({ items }: ContinueWatchingRowProps) {
             >
               <PosterArt
                 art={show.art}
+                imageUrl={show.backdropUrl}
                 frame="wide"
                 playOnHover={false}
                 className="aspect-video rounded-2xl"

@@ -3,11 +3,14 @@ import Link from "next/link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ShowGrid } from "@/features/catalog/components/show-grid";
 import {
+  getAllShows,
   getBrowseGenres,
   getTopTen,
   searchShows,
 } from "@/features/catalog/services/catalog.service";
 import { ROUTES } from "@/lib/constants";
+
+const POPULAR_LIMIT = 12;
 
 type SearchResultsProps = {
   query: string;
@@ -16,7 +19,14 @@ type SearchResultsProps = {
 /** Results for a query, or suggestions when there is no query yet. */
 export async function SearchResults({ query }: SearchResultsProps) {
   if (!query) {
-    const [genres, topTen] = await Promise.all([getBrowseGenres(), getTopTen()]);
+    const [genres, topTen, allShows] = await Promise.all([
+      getBrowseGenres(),
+      getTopTen(),
+      getAllShows(),
+    ]);
+    // Until titles are ranked in the admin, suggest the catalogue instead of an empty section.
+    const popular =
+      topTen.length > 0 ? topTen.map((item) => item.show) : allShows.slice(0, POPULAR_LIMIT);
     return (
       <div className="flex flex-col gap-10">
         <section aria-labelledby="genres-heading" className="flex flex-col gap-4">
@@ -40,7 +50,7 @@ export async function SearchResults({ query }: SearchResultsProps) {
           <h2 id="popular-heading" className="font-display text-xl font-bold">
             Popular right now
           </h2>
-          <ShowGrid shows={topTen.map((item) => item.show)} />
+          <ShowGrid shows={popular} />
         </section>
       </div>
     );

@@ -5,12 +5,15 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { WatchView } from "@/features/catalog/components/watch-view";
 import { getAllShows, getWatchData } from "@/features/catalog/services/catalog.service";
+import { STATIC_PARAM_PLACEHOLDER } from "@/lib/constants";
 
 type Params = PageProps<"/watch/[id]">["params"];
 
 export async function generateStaticParams() {
   const shows = await getAllShows();
-  return shows.map((show) => ({ id: show.id }));
+  return shows.length > 0
+    ? shows.map((show) => ({ id: show.id }))
+    : [{ id: STATIC_PARAM_PLACEHOLDER }];
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
