@@ -32,9 +32,9 @@ service cloud.firestore {
         && start < request.time + duration.value(5, 'm');
     }
 
-    // Admins are listed in admins/{uid}; that collection is edited only in the Firebase console.
+    // Admins are listed in admin/{uid}; that collection is edited only in the Firebase console.
     function isAdmin() {
-      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return signedIn() && exists(/databases/$(database)/documents/admin/$(request.auth.uid));
     }
 
     function optionalString(data, key, max) {
@@ -108,7 +108,7 @@ service cloud.firestore {
     }
 
     // ---------- Admins: one empty doc per admin uid ----------
-    match /admins/{uid} {
+    match /admin/{uid} {
       allow read: if isOwner(uid);
       allow write: if false;
     }

@@ -25,14 +25,14 @@ function adminDocUrl(projectId: string, uid: string): string {
   const origin = firebaseEmulatorsEnabled
     ? `http://${EMULATOR_HOST}:${FIRESTORE_EMULATOR_PORT}`
     : "https://firestore.googleapis.com";
-  return `${origin}/v1/projects/${projectId}/databases/(default)/documents/admins/${encodeURIComponent(uid)}`;
+  return `${origin}/v1/projects/${projectId}/databases/(default)/documents/admin/${encodeURIComponent(uid)}`;
 }
 
 /**
  * True when the ID token belongs to a signed-in admin.
  *
- * Reads admins/{uid} from Firestore *as that user*. Firestore checks the token's signature and
- * expiry, and the rules only let a user read their own admins entry, so a successful read proves
+ * Reads admin/{uid} from Firestore *as that user*. Firestore checks the token's signature and
+ * expiry, and the rules only let a user read their own admin entry, so a successful read proves
  * both who the caller is and that they are an admin, with no service-account credentials.
  */
 export async function isAdminToken(idToken: string): Promise<boolean> {

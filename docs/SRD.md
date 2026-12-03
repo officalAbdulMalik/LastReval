@@ -286,7 +286,7 @@ shows/{showId}/comments/{commentId}
 shorts/{shortId}/likes/{uid}
   createdAt: timestamp (server)
 
-admins/{uid}                       (empty doc; added in the Firebase console only)
+admin/{uid}                        (empty doc; added in the Firebase console only)
 
 shows/{showId}                     the catalogue, written by admins
   title (1–120), synopsis (≤2000), format: series|film, genre, ageRating, year, rating (0–5),
@@ -331,8 +331,8 @@ Use distributed counters or Cloud Functions to maintain `likeCount` / `commentCo
 - My List and progress documents are owner-only, keys whitelisted, numbers validated, show ids must match `^[a-z0-9-]{1,80}$`.
 - Comments: public read; create only as yourself with whitelisted keys and 1–500 characters; no edits; delete only your own.
 - Likes: public read; create/delete only the document named after your own uid.
-- Catalogue (`shows`, `episodes`, `shorts`): anyone reads published documents; only uids listed in `admins/{uid}` read drafts and write, with every field validated and publishing blocked until the video is ready.
-- `admins`: a user can read only their own entry; nobody can write it from an app.
+- Catalogue (`shows`, `episodes`, `shorts`): anyone reads published documents; only uids listed in `admin/{uid}` read drafts and write, with every field validated and publishing blocked until the video is ready.
+- `admin`: a user can read only their own entry; nobody can write it from an app.
 - `entitlements`: a user can read only their own pass; nobody can write it from an app (the server uses the Admin SDK). `billingSessions` is closed to apps entirely.
 - Everything else is denied.
 
@@ -398,7 +398,7 @@ Web reads `NEXT_PUBLIC_FIREBASE_*` variables (see `.env.example`). Mobile apps u
 
 ### 8.2 Video
 
-- **Upload (admin, `/admin`):** the Bunny Stream API key and storage password are server-only environment variables (`BUNNY_STREAM_API_KEY`, `BUNNY_STORAGE_PASSWORD`). Server Actions on the website check that the caller is an admin (by reading their `admins/{uid}` document with their own Firebase ID token), then create the video on Bunny and return a signature valid for that one video. The browser uploads the file straight to Bunny in resumable chunks (tus), so large videos never pass through the website's server. Encoding is followed through a Server Action, and the item is marked `ready` in Firestore with its real duration. Background images (up to 5 MB) are sent to Bunny Storage through a Server Action.
+- **Upload (admin, `/admin`):** the Bunny Stream API key and storage password are server-only environment variables (`BUNNY_STREAM_API_KEY`, `BUNNY_STORAGE_PASSWORD`). Server Actions on the website check that the caller is an admin (by reading their `admin/{uid}` document with their own Firebase ID token), then create the video on Bunny and return a signature valid for that one video. The browser uploads the file straight to Bunny in resumable chunks (tus), so large videos never pass through the website's server. Encoding is followed through a Server Action, and the item is marked `ready` in Firestore with its real duration. Background images (up to 5 MB) are sent to Bunny Storage through a Server Action.
 - **Playback:** adaptive HLS from Bunny's CDN. Safari, iOS and Android play it natively; other browsers use `hls.js`. Plain MP4 links still work.
 - **Freshness:** the website caches the catalogue for about a minute; the app re-reads it after a minute and uses Firestore's offline cache.
 - **Notifications:** the app subscribes to the topic `show-<showId>` for each title in My List. Admins send "new episode" messages to that topic from the Firebase console (optionally with custom data `showId` so tapping opens the title).

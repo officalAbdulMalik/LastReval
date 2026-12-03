@@ -9,7 +9,7 @@ import { useIsAdmin } from "@/features/admin/hooks/use-is-admin";
 import { useAuth } from "@/features/auth/hooks/use-auth";
 import { ROUTES } from "@/lib/constants";
 
-/** Shows the admin only to accounts listed in admins/{uid}. Firestore rules enforce the same. */
+/** Shows the admin only to accounts listed in admin/{uid}. Firestore rules enforce the same. */
 export function AdminGate({ children }: { children: ReactNode }) {
   const { status, user } = useAuth();
   const admin = useIsAdmin(user?.uid ?? null);
@@ -34,7 +34,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
       <EmptyState
         icon="info"
         title="This account can’t publish"
-        description="Ask the owner to add your account to the admins list in the Firebase console."
+        description="Ask the owner to add your account to the admin list in the Firebase console."
         action={<ButtonLink href={ROUTES.home}>Back to home</ButtonLink>}
       />
     );

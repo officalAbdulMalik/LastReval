@@ -22,7 +22,7 @@ import {
 } from "@/features/catalog/schemas/catalog.schema";
 import { getFirebase } from "@/lib/firebase";
 
-// Admin-only reads and writes. Firestore rules allow them only for uids listed in admins/{uid}.
+// Admin-only reads and writes. Firestore rules allow them only for uids listed in admin/{uid}.
 
 const MAX_ID_LENGTH = 80;
 /** Firestore allows 500 writes per batch; stay safely below. */
@@ -66,7 +66,7 @@ export function subscribeToIsAdmin(
   onChange: (isAdmin: boolean) => void,
   onError: () => void,
 ): () => void {
-  return onSnapshot(doc(db(), "admins", uid), (snapshot) => onChange(snapshot.exists()), onError);
+  return onSnapshot(doc(db(), "admin", uid), (snapshot) => onChange(snapshot.exists()), onError);
 }
 
 function parseAll<T>(
