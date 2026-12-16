@@ -7,13 +7,14 @@ import { Icon } from "@/components/ui/icon";
 import { PlayerControls } from "@/features/catalog/components/player-controls";
 import { usePauseOnHide } from "@/features/catalog/hooks/use-pause-on-hide";
 import { useVideo } from "@/features/catalog/hooks/use-video";
+import { SourceProblemOverlay } from "@/features/catalog/components/source-problem-overlay";
 import { useVideoSource } from "@/features/catalog/hooks/use-video-source";
 import { formatClock } from "@/lib/format-duration";
 import { cn } from "@/lib/utils";
 
 const SKIP_SECONDS = 10;
 const HIDE_CONTROLS_MS = 2500;
-const PROGRESS_EVERY_SECONDS = 10;
+const PROGRESS_EVERY_SECONDS = 15;
 /** Don't resume into the last few seconds; start over instead. */
 const RESUME_TAIL_SECONDS = 5;
 /** Longer jumps between time updates are seeks, not watching, so they use no preview time. */
@@ -69,7 +70,7 @@ export function VideoPlayer(props: VideoPlayerProps) {
   const wasLocked = useRef(false);
   const video = useVideo(videoRef, props.durationSeconds);
   usePauseOnHide(videoRef);
-  useVideoSource(videoRef, src);
+  const source = useVideoSource(videoRef, src);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
 
@@ -81,9 +82,13 @@ export function VideoPlayer(props: VideoPlayerProps) {
 
   const { duration, currentTime, isPlaying, hasStarted, hasEnded, hasMetadata, pause, seek } =
     video;
-  const isLocked = preview !== undefined && preview.remainingSeconds <= 0;
-  const onPreviewUse = preview?.onUse;
-  const onPreviewEnded = preview?.onEnded;
+  // Free videos (teasers, or ones marked free) skip the pass and free-preview rules.
+  const activePreview = source.isFree ? undefined : preview;
+  const isLocked = activePreview !== undefined && activePreview.remainingSeconds <= 0;
+  const onPreviewUse = activePreview?.onUse;
+  const onPreviewEnded = activePreview?.onEnded;
+  const blockingProblem = source.problem && source.problem !== "error" ? source.problem : null;
+  const isPortrait = source.orientation === "portrait";
 
   // Count only time actually watched against the free preview.
   useEffect(() => {
@@ -116,6 +121,23 @@ export function VideoPlayer(props: VideoPlayerProps) {
     if (hasStarted || startAt >= duration - RESUME_TAIL_SECONDS) return;
     seek(startAt);
   }, [startAt, duration, hasStarted, hasMetadata, seek]);
+
+  // Also report when the viewer leaves the tab or the player closes.
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!onProgress || !element) return;
+    const report = () => {
+      if (element.currentTime > 0) onProgress(element.currentTime, element.duration || 0);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") report();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      report();
+    };
+  }, [onProgress]);
 
   // Report progress periodically while playing, and whenever playback stops.
   useEffect(() => {
@@ -168,7 +190,9 @@ export function VideoPlayer(props: VideoPlayerProps) {
         onMouseMove={revealControls}
         onTouchStart={revealControls}
         className={cn(
-          "group/player relative isolate aspect-video w-full overflow-hidden rounded-2xl bg-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent sm:rounded-3xl",
+          "group/player relative isolate w-full overflow-hidden rounded-2xl bg-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent sm:rounded-3xl",
+          // Most LastReveal titles are vertical short dramas: give them a full-height 9:16 frame.
+          isPortrait && !isFullscreen ? "mx-auto aspect-9/16 max-w-sm sm:max-w-md" : "aspect-video",
           isFullscreen && "rounded-none sm:rounded-none",
           !controlsVisible && "cursor-none",
         )}
@@ -214,15 +238,20 @@ export function VideoPlayer(props: VideoPlayerProps) {
           </div>
         ) : null}
 
-        {preview && !isLocked && video.hasStarted ? (
+        {activePreview && !isLocked && video.hasStarted ? (
           <span className="pointer-events-none absolute top-3 left-3 z-10 rounded-full bg-background/70 px-3 py-1 text-xs font-bold backdrop-blur-md sm:top-5 sm:left-5">
-            Free preview · {formatClock(preview.remainingSeconds)} left
+            Free preview · {formatClock(activePreview.remainingSeconds)} left
           </span>
         ) : null}
 
         {isLocked ? lockedOverlay : null}
+        {blockingProblem ? <SourceProblemOverlay problem={blockingProblem} /> : null}
 
-        {!isLocked && !video.isPlaying && !video.isBuffering && !video.hasError ? (
+        {!isLocked &&
+        !blockingProblem &&
+        !video.isPlaying &&
+        !video.isBuffering &&
+        !video.hasError ? (
           <button
             type="button"
             onClick={video.toggle}
@@ -261,6 +290,11 @@ export function VideoPlayer(props: VideoPlayerProps) {
           onSkip={(direction) => seek(video.currentTime + direction * SKIP_SECONDS)}
           onToggleMute={video.toggleMute}
           onToggleFullscreen={toggleFullscreen}
+          quality={
+            source.levels.length > 1
+              ? { levels: source.levels, current: source.currentLevel, onChange: source.setLevel }
+              : undefined
+          }
         />
       </div>
       {credit ? <figcaption className="text-xs text-muted">{credit}</figcaption> : null}

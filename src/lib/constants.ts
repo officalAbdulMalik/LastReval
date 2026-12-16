@@ -33,6 +33,7 @@ export const ROUTES = {
   adminNewTitle: "/admin/titles/new",
   adminTitle: "/admin/titles",
   adminShorts: "/admin/shorts",
+  adminVideos: "/admin/videos",
 } as const;
 
 /**

@@ -9,17 +9,19 @@ import {
   getFeaturedShows,
   getSpotlight,
   getTopTen,
+  getVideoIndex,
 } from "@/features/catalog/services/catalog.service";
 import { ContinueWatching } from "@/features/library/components/continue-watching";
 import { ROUTES } from "@/lib/constants";
 
 export default async function HomePage() {
-  const [featured, genres, topTen, allShows, spotlight] = await Promise.all([
+  const [featured, genres, topTen, allShows, spotlight, videoIndex] = await Promise.all([
     getFeaturedShows(),
     getBrowseGenres(),
     getTopTen(),
     getAllShows(),
     getSpotlight(),
+    getVideoIndex(),
   ]);
 
   if (allShows.length === 0) {
@@ -45,7 +47,7 @@ export default async function HomePage() {
       )}
 
       <main className="mx-auto flex w-full max-w-360 flex-col gap-16 px-4 pb-24 sm:gap-20 sm:px-8 lg:px-14">
-        <ContinueWatching shows={allShows} />
+        <ContinueWatching shows={allShows} videoIndex={videoIndex} />
         <BrowseSection shows={allShows} genres={genres} />
         {topTen.length > 0 ? (
           <div className="reveal">

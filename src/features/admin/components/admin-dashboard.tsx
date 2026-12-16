@@ -26,6 +26,9 @@ export function AdminDashboard() {
           <h1 className="font-display text-4xl font-extrabold tracking-tight">Titles</h1>
         </div>
         <div className="flex flex-wrap gap-2">
+          <ButtonLink href={ROUTES.adminVideos} variant="glass">
+            Videos
+          </ButtonLink>
           <ButtonLink href={ROUTES.adminShorts} variant="glass">
             Shorts
           </ButtonLink>

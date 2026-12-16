@@ -5,9 +5,11 @@ import {
   getDoc,
   getDocs,
   onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from "firebase/firestore";
 
@@ -25,6 +27,7 @@ import { getFirebase } from "@/lib/firebase";
 // Admin-only reads and writes. Firestore rules allow them only for uids listed in admin/{uid}.
 
 const MAX_ID_LENGTH = 80;
+const SECONDS_PER_MINUTE = 60;
 /** Firestore allows 500 writes per batch; stay safely below. */
 const BATCH_LIMIT = 450;
 
@@ -196,6 +199,9 @@ export async function setVideo(
   if (target.kind === "episode" && extra.durationSeconds !== undefined) {
     fields.durationSeconds = extra.durationSeconds;
   }
+  if (target.kind === "film" && extra.durationSeconds !== undefined) {
+    fields.runtimeMinutes = Math.max(1, Math.ceil(extra.durationSeconds / SECONDS_PER_MINUTE));
+  }
   await updateDoc(targetRef(target), fields);
 }
 
@@ -206,6 +212,35 @@ export async function setPublished(target: VideoTarget, published: boolean): Pro
 /** Publishes or hides a title. */
 export async function setShowPublished(id: string, published: boolean): Promise<void> {
   await updateDoc(doc(db(), "shows", id), { published, updatedAt: serverTimestamp() });
+}
+
+/** The next free episode number of a title (numbers count across seasons). */
+export async function nextEpisodeNumber(showId: string): Promise<number> {
+  const snapshot = await getDocs(collection(db(), "shows", showId, "episodes"));
+  const numbers = snapshot.docs.map((item) => Number(item.id)).filter(Number.isInteger);
+  return Math.max(0, ...numbers) + 1;
+}
+
+/** The order for a new Short: after every existing one. */
+export async function nextShortOrder(): Promise<number> {
+  return (await getDocs(collection(db(), "shorts"))).size + 1;
+}
+
+/** Recounts a title's published episodes. */
+export async function refreshEpisodeCount(showId: string): Promise<void> {
+  const published = await getDocs(
+    query(collection(db(), "shows", showId, "episodes"), where("published", "==", true)),
+  );
+  await setEpisodeCount(showId, published.size);
+}
+
+/** A free id for a new title or Short, from its name ("bear-crawl", then "bear-crawl-2"…). */
+export async function uniqueId(collectionName: "shows" | "shorts", name: string): Promise<string> {
+  const base = slugify(name) || "video";
+  for (let attempt = 1; ; attempt++) {
+    const id = attempt === 1 ? base : `${base.slice(0, MAX_ID_LENGTH - 4)}-${attempt}`;
+    if (!(await getDoc(doc(db(), collectionName, id))).exists()) return id;
+  }
 }
 
 /** Keeps the title's episode count in step with its published episodes. */

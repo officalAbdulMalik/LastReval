@@ -66,8 +66,8 @@ Paid plans and billing, multiple profiles per account, downloads/offline, admin 
  └─────────────────────────────────────────────────────┘
         │
  ┌──────▼─────────────────────────────────────────────┐
- │ Google Cloud: Cloud Storage (media) · Cloud Run job │
- │ (ffmpeg → HLS) · signed playback via the website    │
+ │ Streaming API (Azure): uploads → Backblaze B2,      │
+ │ HLS 1080p–240p, signed playback, watch progress     │
  └─────────────────────────────────────────────────────┘
 ```
 
@@ -339,21 +339,18 @@ Use distributed counters or Cloud Functions to maintain `likeCount` / `commentCo
 - Likes: public read; create/delete only the document named after your own uid.
 - Catalogue (`shows`, `episodes`, `shorts`): anyone reads published documents; only uids listed in `admin/{uid}` read drafts and write, with every field validated and publishing blocked until the video is ready.
 - `admin`: a user can read only their own entry; nobody can write it from an app.
-- `videos`: admins read (to follow encoding); nobody can write from an app.
+- `videos`, `uploadJobs`, `watchProgress`: the streaming API's own records. Closed to apps; read and written only through the API.
 - `entitlements`: a user can read only their own pass; nobody can write it from an app (the server uses the Admin SDK). `billingSessions` is closed to apps entirely.
 - Everything else is denied.
 
-### 6.4 Media storage (Google Cloud)
+### 6.4 Media storage
 
-Media lives in Cloud Storage in the Firebase project's Google Cloud project (Blaze plan). Setup:
-`docs/VIDEO_PIPELINE.md`.
+Videos live on the streaming API (a separate service on Azure) in a private Backblaze B2 bucket:
+sources, adaptive HLS (1080p–240p, never above the source) and posters. The site never talks to
+B2 except for the upload PUTs and the signed addresses the API hands out. Integration:
+`docs/STREAMING.md`.
 
-```
-Private media bucket   sources/<videoId>/source            the uploaded file
-                       hls/<videoId>/master.m3u8, v<n>/index.m3u8, v<n>/seg_<n>.ts
-                                                           360p–1080p, 6 s segments
-Public bucket          backdrops/<showId>-<timestamp>.<ext>, thumbnails/<videoId>.jpg
-```
+Title backdrop images stay in a public Cloud Storage bucket (`backdrops/<showId>-<timestamp>.<ext>`).
 
 ---
 
@@ -407,11 +404,14 @@ Web reads `NEXT_PUBLIC_FIREBASE_*` variables (see `.env.example`). Mobile apps u
 
 ### 8.2 Video
 
-- **Upload (admin, `/admin`):** Server Actions check that the caller is an admin (by reading their `admin/{uid}` document with their own Firebase ID token), create `videos/{videoId}` and open a Cloud Storage resumable upload session for that one file. The browser sends the file straight to Cloud Storage in 8 MB chunks, resuming after dropped connections, so large videos never pass through the website's server. When it finishes, the website starts the encoder Cloud Run job (`worker/`): one ffmpeg run streams the source from storage and writes every quality (360p–1080p, aligned keyframes, 6 s segments) plus a thumbnail, uploading segments as they're made. The job reports progress in `videos/{videoId}`; the admin page follows it live and marks the item `ready` with its real duration. Background images (up to 5 MB) go to the public bucket through a Server Action.
-- **Playback:** the catalogue stores `/api/play/<videoId>/master.m3u8`. The player asks a Server Action for a signed link (an HMAC token valid for 4 hours). Shorts and viewers with an active pass get the whole video; everyone else gets playlists that end after the free preview. The website serves the playlists and signs every segment as a Cloud Storage link that expires with the token. Safari, iOS and Android play HLS natively; other browsers use `hls.js`. Plain MP4 links still work.
+- **Upload (admin):** the title editor (films, episodes, Shorts) and **Admin → Videos** upload straight from the browser to Backblaze in parallel 16 MB parts, using signed URLs from the streaming API (`POST /api/upload/video/init`, then `complete`). Bytes never pass through the website. The API then encodes to HLS; the admin page polls `GET /api/upload/status/:uploadId` and marks the catalogue item `ready` with the real duration. Failed processing can be retried without re-uploading. Admin calls need the Firebase custom claim `admin: true` (set by the streaming API's owner); the site's own admin pages also need `admin/{uid}`.
+- **Catalogue link:** a film, episode or Short stores `stream:<videoId>` (plus `videoId` and `uploadId`). Episodes are sent with `seriesId` = the title's id, its season and its number within the season. Shorts are `teaser` videos (always free).
+- **Playback:** the player asks `GET /api/stream/:videoId/play` for a fresh signed HLS address every time it opens (never stored), then plays it with `hls.js`, or natively on Safari/iOS. Portrait videos get a 9:16 frame. Viewers can pick a quality (Auto by default) where `hls.js` runs. An expired address after a long pause is renewed once and playback resumes in place.
+- **Access:** the API plays free videos to anyone and paid ones to any signed-in viewer; it doesn't know who paid. The site enforces passes itself: without one, playback draws on the shared free minutes (PAY-01). Signed-out viewers are asked to sign in for paid videos.
+- **Watch progress:** saved through the API every 15 s and on pause, end, leaving the tab or closing the player; reopening resumes; Continue Watching reads `GET /api/watch-progress/continue-watching`.
 - **Freshness:** the website caches the catalogue for about a minute; the app re-reads it after a minute and uses Firestore's offline cache.
 - **Notifications:** the app subscribes to the topic `show-<showId>` for each title in My List. Admins send "new episode" messages to that topic from the Firebase console (optionally with custom data `showId` so tapping opens the title).
-- **Known limits:** the catalogue entry is marked `ready` by the admin page, so it updates when an admin page is open (reopening catches up; encoding itself runs on its own). The preview cut is per video: without a pass a viewer can reach the first minutes of each video, and the 24-hour shared allowance is enforced by the player. Notifications are sent manually.
+- **Known limits:** the catalogue entry is marked `ready` by an open admin page (reopening it catches up; processing runs on its own). **Payment is enforced only by the site**: any signed-in viewer can fetch a paid video's stream from the API directly. Closing that gap needs a small change on the streaming API once it can read passes (e.g. `entitlements/{uid}` in Firestore or a custom claim). Notifications are sent manually.
 
 ### 8.3 Hosting
 

@@ -44,3 +44,13 @@ const parsedPreview = z.coerce
 export const freePreviewSeconds = parsedPreview.success
   ? parsedPreview.data
   : DEFAULT_FREE_PREVIEW_SECONDS;
+
+const parsedStreamApi = z.url().safeParse(process.env.NEXT_PUBLIC_STREAM_API_URL);
+
+/**
+ * Base address of the LastReveal streaming API (uploads, encoding, playback, watch progress),
+ * without a trailing slash. Null when `.env.local` doesn't set NEXT_PUBLIC_STREAM_API_URL.
+ */
+export const streamApiUrl: string | null = parsedStreamApi.success
+  ? parsedStreamApi.data.replace(/\/+$/, "")
+  : null;

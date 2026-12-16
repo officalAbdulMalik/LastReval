@@ -5,31 +5,13 @@ import { z } from "zod";
 // Secrets live in their own server-only module (not env.ts, which the browser also loads), so
 // importing them from client code fails the build instead of leaking them.
 
-const mediaSettingsSchema = z.object({
-  /** Private Cloud Storage bucket for uploaded sources and encoded HLS (never public). */
-  mediaBucket: z.string().min(3),
-  /** Public-read Cloud Storage bucket for backdrops and video thumbnails. */
-  publicBucket: z.string().min(3),
-  /** Region of the Cloud Run job that encodes videos, e.g. us-central1. */
-  encoderRegion: z.string().min(1),
-  /** Name of the Cloud Run job that encodes videos (see worker/README.md). */
-  encoderJob: z.string().min(1),
-  /** Signs playback links. At least 32 random characters, e.g. `openssl rand -hex 32`. */
-  playbackSecret: z.string().min(32),
-});
+const parsedImageBucket = z.string().min(3).safeParse(process.env.PUBLIC_MEDIA_BUCKET);
 
-export type MediaSettings = z.infer<typeof mediaSettingsSchema>;
-
-const parsedMedia = mediaSettingsSchema.safeParse({
-  mediaBucket: process.env.MEDIA_BUCKET,
-  publicBucket: process.env.PUBLIC_MEDIA_BUCKET,
-  encoderRegion: process.env.ENCODER_REGION,
-  encoderJob: process.env.ENCODER_JOB,
-  playbackSecret: process.env.PLAYBACK_TOKEN_SECRET,
-});
-
-/** Video and image storage settings. Null when `.env.local` doesn't set them. */
-export const mediaSettings: MediaSettings | null = parsedMedia.success ? parsedMedia.data : null;
+/**
+ * Public-read Cloud Storage bucket for title backdrop images. Videos are not stored here: they
+ * live on the streaming API. Null when `.env.local` doesn't set PUBLIC_MEDIA_BUCKET.
+ */
+export const imageBucket: string | null = parsedImageBucket.success ? parsedImageBucket.data : null;
 
 const stripeSecretsSchema = z.object({
   /** Stripe Dashboard → Developers → API keys → Secret key (`sk_test_…` while testing). */
@@ -69,7 +51,7 @@ function parseServiceAccount(encoded: string | undefined): ServiceAccount | null
 
 /**
  * Firebase service account (base64 of the downloaded JSON key), used to record passes and to
- * reach Cloud Storage and Cloud Run for videos.
+ * store backdrop images in Cloud Storage.
  * Not needed with the emulators. Firebase console → Project settings → Service accounts.
  */
 export const firebaseServiceAccount = parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);

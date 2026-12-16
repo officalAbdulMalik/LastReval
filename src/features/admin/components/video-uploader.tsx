@@ -1,52 +1,54 @@
 "use client";
 
-import { useId, type ChangeEvent } from "react";
+import { useId, useState, type ChangeEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { ProgressBar } from "@/components/ui/progress-bar";
+import { ExistingVideoPicker } from "@/features/admin/components/existing-video-picker";
+import { UploadProgress } from "@/features/admin/components/upload-progress";
 import { VideoStatus } from "@/features/admin/components/video-status";
 import { useVideoUpload } from "@/features/admin/hooks/use-video-upload";
 import type { VideoTarget } from "@/features/admin/services/admin-catalog.client";
 import type { VideoDoc } from "@/features/catalog/schemas/catalog.schema";
-
-const PERCENT = 100;
+import { videoFileSchema } from "@/features/streaming/schemas/stream-api.schema";
+import type { UploadMetadata } from "@/features/streaming/types";
 
 type VideoUploaderProps = {
   target: VideoTarget;
-  /** Name kept with the uploaded video, e.g. "Neon Rain · E3". */
-  title: string;
+  /** How the video is described on the streaming API (title, type, series, episode…). */
+  metadata: UploadMetadata;
   video: VideoDoc | null | undefined;
 };
 
-/** Pick a file → uploads to Cloud Storage → encodes → marked ready in Firestore. */
-export function VideoUploader({ target, title, video }: VideoUploaderProps) {
+/** Pick a file → uploads to the streaming API → processes → marked ready in the catalogue. */
+export function VideoUploader({ target, metadata, video }: VideoUploaderProps) {
   const inputId = useId();
-  const { state, start, cancel, canUpload } = useVideoUpload(target, video);
-  // While the video encodes, the admin can still replace the file (e.g. if encoding stalls).
-  const uploading = state.phase === "uploading";
+  const [fileError, setFileError] = useState<string | null>(null);
+  const { state, start, cancel, retry, attach, canUpload } = useVideoUpload(
+    target,
+    video,
+    metadata,
+  );
+  const isBusy = state.phase === "uploading";
 
   const onPick = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (file) void start(file, title);
+    if (!file) return;
+    const parsed = videoFileSchema.safeParse(file);
+    setFileError(parsed.success ? null : (parsed.error.issues[0]?.message ?? null));
+    if (parsed.success) start(parsed.data);
   };
-
-  const interrupted = video?.status === "uploading" && state.phase === "idle";
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         <VideoStatus video={video} />
-        {uploading ? (
-          <Button variant="glass" size="sm" onClick={cancel}>
-            Cancel
-          </Button>
-        ) : (
+        {isBusy ? null : (
           <>
             <input
               id={inputId}
               type="file"
-              accept="video/*"
+              accept="video/*,.mp4,.mov,.mkv,.webm,.avi"
               className="sr-only"
               onChange={onPick}
               disabled={!canUpload}
@@ -58,28 +60,37 @@ export function VideoUploader({ target, title, video }: VideoUploaderProps) {
             >
               {video ? "Replace video" : "Upload video"}
             </label>
+            {canUpload ? (
+              <ExistingVideoPicker
+                type={metadata.type}
+                seriesId={metadata.type === "episode" ? metadata.seriesId : undefined}
+                onPick={attach}
+              />
+            ) : null}
           </>
         )}
       </div>
 
-      {state.phase === "uploading" ? (
-        <ProgressBar value={state.progress * PERCENT} label="Upload progress" />
+      <UploadProgress state={state} onCancel={cancel} onRetry={retry} />
+      {state.phase === "idle" && video?.status === "failed" ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-xs text-danger">
+            Processing failed. Retry, or upload another file.
+          </p>
+          {retry ? (
+            <Button variant="glass" size="sm" onClick={retry}>
+              Retry processing
+            </Button>
+          ) : null}
+        </div>
       ) : null}
-      {state.phase === "processing" ? (
-        <p role="status" className="text-xs text-soft">
-          Encoding 360p–1080p… {Math.round(state.progress * PERCENT)}%
-        </p>
-      ) : null}
-      {state.phase === "error" ? (
+      {fileError ? (
         <p role="alert" className="text-xs text-danger">
-          {state.message}
+          {fileError}
         </p>
-      ) : null}
-      {interrupted ? (
-        <p className="text-xs text-soft">The last upload was interrupted. Choose the file again.</p>
       ) : null}
       {!canUpload ? (
-        <p className="text-xs text-muted">Uploads aren’t set up yet (see the notice above).</p>
+        <p className="text-xs text-muted">Video uploads aren’t available (see the notice above).</p>
       ) : null}
     </div>
   );

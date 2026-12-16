@@ -3,16 +3,17 @@
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ShowGrid } from "@/features/catalog/components/show-grid";
-import type { Show } from "@/features/catalog/types";
+import type { Show, VideoIndex } from "@/features/catalog/types";
 import { ContinueWatching } from "@/features/library/components/continue-watching";
 import { useMyList } from "@/features/library/hooks/use-my-list";
 import { ROUTES } from "@/lib/constants";
 
 type MyListViewProps = {
   shows: Show[];
+  videoIndex: VideoIndex;
 };
 
-export function MyListView({ shows }: MyListViewProps) {
+export function MyListView({ shows, videoIndex }: MyListViewProps) {
   const { showIds, state } = useMyList();
 
   if (state === "signed-out") {
@@ -69,7 +70,7 @@ export function MyListView({ shows }: MyListViewProps) {
           />
         )}
       </section>
-      <ContinueWatching shows={shows} />
+      <ContinueWatching shows={shows} videoIndex={videoIndex} />
     </div>
   );
 }

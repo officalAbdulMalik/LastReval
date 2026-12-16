@@ -47,29 +47,51 @@ export const showArtSchema = z.union([
 ]);
 
 /**
- * A video uploaded through the admin and encoded to HLS (`gcs`; `url` is the address the player
- * asks the server to sign), or a plain file URL (the bundled samples).
+ * A video hosted by the streaming API (`stream`; `url` is `stream:<videoId>`, which the player
+ * resolves to a short-lived HLS address), or a plain file URL (the bundled samples).
  */
 export const videoDocSchema = z.object({
-  provider: z.enum(["gcs", "url"]),
+  provider: z.enum(["stream", "url"]),
   status: videoStatusSchema,
   url: z.string().max(500),
   thumbnailUrl: z.string().max(500).nullish(),
+  /** The streaming API's video id. */
   videoId: z.string().max(80).nullish(),
+  /** The streaming API's upload job, to follow or retry its processing. */
+  uploadId: z.string().max(80).nullish(),
   credit: z.string().max(200).nullish(),
 });
 
+/** Providers this site no longer streams from: Bunny Stream, then its own Cloud Storage pipeline. */
+const RETIRED_PROVIDERS: readonly unknown[] = ["bunny", "gcs"];
+
 /**
- * Videos from the retired Bunny Stream library no longer play. They read as "no video", so the
- * title stays listed in the admin and a new file can be uploaded in its place.
+ * Videos from a retired provider no longer play. They read as "no video", so the title stays
+ * listed in the admin and a new file can be uploaded in its place.
  */
 function withoutRetiredVideo(value: unknown): unknown {
   const retired =
     typeof value === "object" &&
     value !== null &&
     "provider" in value &&
-    value.provider === "bunny";
+    RETIRED_PROVIDERS.includes(value.provider);
   return retired ? null : value;
+}
+
+/** Where backdrop images are served from; next.config.ts allows the same host. */
+const IMAGE_HOST = "storage.googleapis.com";
+
+/**
+ * Backdrops from a retired host (the old Bunny CDN) no longer load. They read as "no image", so
+ * the title shows its drawn artwork until a new image is uploaded.
+ */
+function withoutRetiredImage(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return new URL(value).hostname === IMAGE_HOST ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 const storedVideoSchema = z.preprocess(withoutRetiredVideo, videoDocSchema.nullable());
@@ -85,7 +107,7 @@ export const showDocSchema = z.object({
   viewCount: z.number().int().min(0),
   creator: z.object({ name: z.string().max(80), initials: z.string().max(4) }),
   art: showArtSchema,
-  backdropUrl: z.string().max(500).nullish(),
+  backdropUrl: z.preprocess(withoutRetiredImage, z.string().max(500).nullish()),
   highlight: highlightSchema.nullish(),
   featuredLabel: z.string().max(40).nullish(),
   featuredOrder: z.number().int().nullish(),

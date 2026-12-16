@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Icon, type IconName } from "@/components/ui/icon";
+import { AUTO_QUALITY, type QualityLevel } from "@/features/catalog/hooks/use-video-source";
 import { formatClock } from "@/lib/format-duration";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,8 @@ type PlayerControlsProps = {
   onSkip: (direction: -1 | 1) => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
+  /** Manual quality choice; omitted where the browser adapts on its own (Safari). */
+  quality?: { levels: QualityLevel[]; current: number; onChange: (index: number) => void };
 };
 
 const CONTROL =
@@ -97,6 +100,23 @@ export function PlayerControls(props: PlayerControlsProps) {
         </span>
 
         <span className="ml-auto flex items-center gap-1">
+          {props.quality ? (
+            <label className="flex items-center">
+              <span className="sr-only">Quality</span>
+              <select
+                value={props.quality.current}
+                onChange={(event) => props.quality?.onChange(Number(event.target.value))}
+                className="h-9 rounded-full bg-foreground/10 px-3 text-xs font-bold text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+              >
+                <option value={AUTO_QUALITY}>Auto</option>
+                {props.quality.levels.map((level) => (
+                  <option key={level.index} value={level.index}>
+                    {level.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {props.nextHref ? (
             <Link href={props.nextHref} aria-label="Next episode" className={CONTROL}>
               <Icon name="skip-next" className="size-5" />

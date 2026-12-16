@@ -8,12 +8,9 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "6mb" },
   },
   images: {
-    // Backdrops and episode thumbnails, in the public Cloud Storage bucket. Backdrops uploaded
-    // before the move to Cloud Storage are still on the old Bunny CDN until they are replaced.
-    remotePatterns: [
-      new URL("https://storage.googleapis.com/**"),
-      new URL("https://*.b-cdn.net/**"),
-    ],
+    // Backdrop images, in the public Cloud Storage bucket. Video posters come from the streaming
+    // API as short-lived signed links and are shown unoptimized.
+    remotePatterns: [new URL("https://storage.googleapis.com/**")],
   },
   partialPrefetching: true,
   turbopack: {

@@ -92,3 +92,6 @@ export type Short = {
   caption: string;
   videoUrl: string;
 };
+
+/** Streaming API video id → the title it plays in (episode 0 for films). */
+export type VideoIndex = Record<string, { showId: string; episode: number }>;

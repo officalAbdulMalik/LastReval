@@ -48,17 +48,18 @@ service cloud.firestore {
 
     function validVideo(video) {
       return video is map
-        && video.keys().hasOnly(['provider', 'status', 'url', 'thumbnailUrl', 'videoId', 'credit'])
-        && video.provider in ['gcs', 'url']
+        && video.keys().hasOnly(['provider', 'status', 'url', 'thumbnailUrl', 'videoId', 'uploadId', 'credit'])
+        && video.provider in ['stream', 'url']
         && video.status in ['uploading', 'processing', 'ready', 'failed']
         && video.url is string && video.url.size() <= 500
         && optionalString(video, 'thumbnailUrl', 500)
         && optionalString(video, 'videoId', 80)
+        && optionalString(video, 'uploadId', 80)
         && optionalString(video, 'credit', 200);
     }
 
-    // A video saved before the move to Cloud Storage may stay as it is (it no longer plays) until
-    // an admin uploads a replacement, so the rest of the document can still be edited.
+    // A video from a retired provider (Bunny, Cloud Storage) may stay as it is (it no longer plays)
+    // until an admin uploads a replacement, so the rest of the document can still be edited.
     function keepsOldVideo(data) {
       return resource != null && 'video' in resource.data && data.video == resource.data.video;
     }
@@ -140,11 +141,16 @@ service cloud.firestore {
       }
     }
 
-    // Uploaded videos and their encoding state: written only by the website's server and the
-    // encoder job; admins read them to follow encoding.
+    // The streaming API's own records (videos, upload jobs, watch progress). It writes them with
+    // its service account; the site reads them only through the API, never directly.
     match /videos/{videoId} {
-      allow read: if isAdmin();
-      allow write: if false;
+      allow read, write: if false;
+    }
+    match /uploadJobs/{jobId} {
+      allow read, write: if false;
+    }
+    match /watchProgress/{entryId} {
+      allow read, write: if false;
     }
 
     match /shorts/{shortId} {

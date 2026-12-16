@@ -19,11 +19,13 @@ import type {
   Short,
   Show,
   SpotlightShow,
+  VideoIndex,
   VideoSource,
 } from "@/features/catalog/types";
+import { streamVideoIdOf } from "@/features/streaming/source";
 import { getServerFirestore } from "@/lib/firestore-server";
 
-// The catalogue is published from the admin into Firestore; videos and images live in Cloud Storage.
+// The catalogue is published from the admin into Firestore; videos stream from the streaming API.
 // Reads are cached briefly, so a newly published title appears on the site within about a minute.
 
 const CATALOG_TAG = "catalog";
@@ -254,4 +256,27 @@ export async function getMediaCredits(): Promise<string[]> {
     doc.video?.credit ?? undefined,
   ]);
   return [...new Set(credits.filter((credit): credit is string => Boolean(credit)))];
+}
+
+/**
+ * Which title (and episode) each streaming API video belongs to, so viewer-specific lists from
+ * the API (e.g. Continue watching) can link back to the catalogue.
+ */
+export async function getVideoIndex(): Promise<VideoIndex> {
+  const catalog = await loadCatalog();
+  const index: VideoIndex = {};
+  await Promise.all(
+    catalog.map(async ({ show, doc }) => {
+      if (show.format === "film") {
+        const videoId = doc.video ? streamVideoIdOf(doc.video.url) : null;
+        if (videoId) index[videoId] = { showId: show.id, episode: 0 };
+        return;
+      }
+      for (const episode of await getEpisodes(show)) {
+        const videoId = streamVideoIdOf(episode.videoUrl);
+        if (videoId) index[videoId] = { showId: show.id, episode: episode.number };
+      }
+    }),
+  );
+  return index;
 }

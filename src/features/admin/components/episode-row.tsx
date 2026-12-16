@@ -32,7 +32,7 @@ export function EpisodeRow({ showId, showTitle, episode, seasonIndex }: EpisodeR
   const onDelete = () => {
     if (
       window.confirm(
-        `Delete episode ${doc.number} “${doc.title}”? Its video file stays in storage.`,
+        `Delete episode ${doc.number} “${doc.title}”? Its video stays on the streaming service.`,
       )
     ) {
       run(() => deleteEpisode(showId, doc.number));
@@ -58,7 +58,13 @@ export function EpisodeRow({ showId, showTitle, episode, seasonIndex }: EpisodeR
       <div className="flex flex-col gap-3 md:items-end">
         <VideoUploader
           target={target}
-          title={`${showTitle} · S${doc.season} E${seasonIndex} · ${doc.title}`}
+          metadata={{
+            title: `${showTitle} · S${doc.season} E${seasonIndex} · ${doc.title}`,
+            type: "episode",
+            seriesId: showId,
+            seasonNumber: doc.season,
+            episodeNumber: seasonIndex,
+          }}
           video={doc.video}
         />
         <div className="flex gap-2">

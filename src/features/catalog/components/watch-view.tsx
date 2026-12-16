@@ -34,8 +34,6 @@ export function WatchView({ data }: WatchViewProps) {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
           <WatchPlayer
-            showId={show.id}
-            episode={episode?.number ?? 0}
             title={show.title}
             subtitle={subtitle}
             src={video.url}

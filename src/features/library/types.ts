@@ -1,10 +1,10 @@
 export type ProgressEntry = {
-  showId: string;
-  /** 0 for films. */
-  episode: number;
+  /** The streaming API video being watched. */
+  videoId: string;
   positionSeconds: number;
   durationSeconds: number;
-  updatedAt: Date;
+  /** 0–100, as the streaming API reports it. */
+  percentage: number;
 };
 
 export type LoadState = "loading" | "ready" | "signed-out" | "error";

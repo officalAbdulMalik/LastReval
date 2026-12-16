@@ -113,3 +113,18 @@ export async function getOptionalIdToken(): Promise<string | null> {
   await firebase.auth.authStateReady();
   return firebase.auth.currentUser ? firebase.auth.currentUser.getIdToken() : null;
 }
+
+/**
+ * Whether the signed-in user's token carries the `admin: true` custom claim, which the streaming
+ * API requires for uploads and video management. `refresh` fetches a new token, so a claim added
+ * since sign-in is picked up without signing out.
+ */
+export async function hasAdminClaim(refresh = false): Promise<boolean> {
+  const firebase = getFirebase();
+  if (!firebase) return false;
+  await firebase.auth.authStateReady();
+  const user = firebase.auth.currentUser;
+  if (!user) return false;
+  const { claims } = await user.getIdTokenResult(refresh);
+  return claims.admin === true;
+}

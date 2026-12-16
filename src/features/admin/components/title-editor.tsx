@@ -122,7 +122,7 @@ export function TitleEditor({ showId }: { showId: string }) {
               <p className="text-sm font-semibold text-bright">Film video</p>
               <VideoUploader
                 target={{ kind: "film", showId }}
-                title={doc.title}
+                metadata={{ title: doc.title, description: doc.synopsis, type: "film" }}
                 video={doc.video}
               />
               <NotifyCallout showId={showId} />

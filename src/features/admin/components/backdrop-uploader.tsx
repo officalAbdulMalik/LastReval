@@ -19,7 +19,7 @@ type BackdropUploaderProps = {
 /** Uploads the title’s background image to public storage and saves its URL. */
 export function BackdropUploader({ showId, url, onUploaded }: BackdropUploaderProps) {
   const inputId = useId();
-  const { uploadsEnabled } = useAdminSession();
+  const { imageUploadsEnabled: uploadsEnabled } = useAdminSession();
   const [status, setStatus] = useState<"idle" | "uploading" | { error: string }>("idle");
 
   const onPick = async (event: ChangeEvent<HTMLInputElement>) => {

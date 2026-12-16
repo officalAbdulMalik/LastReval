@@ -92,7 +92,12 @@ function ShortRow({ short, showTitle }: { short: AdminShort; showTitle: string }
       <div className="flex flex-col gap-3 md:items-end">
         <VideoUploader
           target={target}
-          title={`Short · ${showTitle} · ${doc.caption}`}
+          metadata={{
+            title: `Short · ${showTitle} · ${doc.caption}`,
+            // Shorts are teasers: free for everyone.
+            type: "teaser",
+            isFree: true,
+          }}
           video={doc.video}
         />
         <div className="flex gap-2">

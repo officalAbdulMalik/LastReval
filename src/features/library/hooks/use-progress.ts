@@ -3,29 +3,45 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/features/auth/hooks/use-auth";
-import { subscribeToProgress } from "@/features/library/services/library.client";
 import type { LoadState, ProgressEntry } from "@/features/library/types";
+import { getContinueWatching } from "@/features/streaming/services/stream-api.client";
 
-/** The signed-in user's recently watched titles, kept live. */
+/** The signed-in viewer's in-progress videos from the streaming API, most recent first. */
 export function useProgress() {
   const { status: authStatus, user } = useAuth();
   const uid = user?.uid;
-  const [entries, setEntries] = useState<ProgressEntry[]>([]);
-  const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [loaded, setLoaded] = useState<{
+    uid: string;
+    entries: ProgressEntry[];
+    state: LoadState;
+  } | null>(null);
 
   useEffect(() => {
     if (!uid) return;
-    return subscribeToProgress(
-      uid,
-      (items) => {
-        setEntries(items);
-        setLoadState("ready");
+    let cancelled = false;
+    getContinueWatching().then(
+      (videos) => {
+        if (cancelled) return;
+        setLoaded({
+          uid,
+          state: "ready",
+          entries: videos.map((video) => ({
+            videoId: video.id,
+            positionSeconds: video.progress.seconds,
+            durationSeconds: video.duration ?? 0,
+            percentage: video.progress.percentage,
+          })),
+        });
       },
-      () => setLoadState("error"),
+      () => !cancelled && setLoaded({ uid, entries: [], state: "error" }),
     );
+    return () => {
+      cancelled = true;
+    };
   }, [uid]);
 
-  const state: LoadState = uid ? loadState : authStatus === "loading" ? "loading" : "signed-out";
-
-  return { entries, state };
+  if (!uid)
+    return { entries: [], state: authStatus === "loading" ? "loading" : "signed-out" } as const;
+  if (loaded?.uid !== uid) return { entries: [], state: "loading" } as const;
+  return { entries: loaded.entries, state: loaded.state };
 }

@@ -1,150 +1,99 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
-import {
-  finishVideoUploadAction,
-  startVideoUploadAction,
-} from "@/features/admin/actions/media.actions";
 import { useAdminSession } from "@/features/admin/hooks/use-admin-session";
-import { UNKNOWN_VIDEO_TYPE } from "@/features/admin/schemas/media-upload.schema";
 import { setVideo, type VideoTarget } from "@/features/admin/services/admin-catalog.client";
-import { subscribeToVideoRecord } from "@/features/admin/services/video-record.client";
-import { uploadedVideoDoc, uploadVideoFile } from "@/features/admin/services/video-upload.client";
-import { getIdToken } from "@/features/auth/services/auth.client";
 import type { VideoDoc } from "@/features/catalog/schemas/catalog.schema";
-import type { ActionResult } from "@/types/action-result";
+import { useStreamUpload, type UploadedIds } from "@/features/streaming/hooks/use-stream-upload";
+import { getAdminVideo } from "@/features/streaming/services/stream-api.client";
+import { streamSourceFor } from "@/features/streaming/source";
+import type { StreamVideo, UploadMetadata } from "@/features/streaming/types";
 
-export type UploadPhase =
-  | { phase: "idle" }
-  | { phase: "uploading"; progress: number }
-  | { phase: "processing"; progress: number }
-  | { phase: "error"; message: string };
-
-const GENERIC_ERROR = "Something went wrong. Check your connection and try again.";
-const ENCODING_FAILED = "This file couldn’t be encoded. Try another file.";
-
-/** A failed Server Action whose message is already safe to show. */
-class ActionError extends Error {}
-
-function messageFor(error: unknown): string {
-  return error instanceof ActionError ? error.message : GENERIC_ERROR;
+/** The catalogue entry for a video hosted by the streaming API. */
+function streamVideoDoc(ids: UploadedIds, status: VideoDoc["status"]): VideoDoc {
+  return {
+    provider: "stream",
+    status,
+    url: streamSourceFor(ids.videoId),
+    // Posters from the streaming API are signed and expire, so none is stored.
+    thumbnailUrl: null,
+    videoId: ids.videoId,
+    uploadId: ids.uploadId,
+    credit: null,
+  };
 }
 
-function unwrap<T>(result: ActionResult<T>): T {
-  if (!result.ok) throw new ActionError(result.error);
-  return result.data;
+/** Real length of a ready video, to keep the catalogue's episode durations accurate. */
+async function durationOf(videoId: string): Promise<{ durationSeconds?: number }> {
+  const video = await getAdminVideo(videoId).catch(() => null);
+  return video?.duration ? { durationSeconds: video.duration } : {};
 }
 
 /**
- * Uploads a video file for one episode, film or Short to Cloud Storage, starts encoding, and keeps
- * Firestore in step: "uploading" → "processing" → "ready" (with the real duration) or "failed".
- * Shorts play in full for everyone; films and episodes need a pass after the free preview.
- * Encoding runs on its own; reopening the page picks its progress up again.
+ * Uploads a file for one episode, film or Short to the streaming API and keeps the catalogue in
+ * step: "processing" once the file is stored, then "ready" (with the real duration) or "failed".
+ * Reopening the page while it still processes picks the job up again.
  */
-export function useVideoUpload(target: VideoTarget, current: VideoDoc | null | undefined) {
+export function useVideoUpload(
+  target: VideoTarget,
+  current: VideoDoc | null | undefined,
+  metadata: UploadMetadata,
+) {
   const { uploadsEnabled } = useAdminSession();
-  const [state, setState] = useState<UploadPhase>({ phase: "idle" });
-  const cancelUpload = useRef<(() => void) | null>(null);
-  const stopFollowing = useRef<(() => void) | null>(null);
-  // Callbacks from the upload and Firestore outlive renders; they read the latest target here.
+  // Callbacks fire after renders; they write to the latest target.
   const targetRef = useRef(target);
   useEffect(() => {
     targetRef.current = target;
   }, [target]);
 
-  const unfollow = () => {
-    stopFollowing.current?.();
-    stopFollowing.current = null;
-  };
+  const upload = useStreamUpload({
+    onUploaded: (ids) => void setVideo(targetRef.current, streamVideoDoc(ids, "processing")),
+    onCompleted: (ids) =>
+      void durationOf(ids.videoId).then((extra) =>
+        setVideo(targetRef.current, streamVideoDoc(ids, "ready"), extra),
+      ),
+    onFailed: (ids) => void setVideo(targetRef.current, streamVideoDoc(ids, "failed")),
+  });
 
-  const follow = useCallback((videoId: string) => {
-    unfollow();
-    const finish = (doc: VideoDoc, extra: { durationSeconds?: number }, next: UploadPhase) => {
-      unfollow();
-      setVideo(targetRef.current, doc, extra).then(
-        () => setState(next),
-        (error: unknown) => setState({ phase: "error", message: messageFor(error) }),
-      );
-    };
-
-    stopFollowing.current = subscribeToVideoRecord(
-      videoId,
-      (record) => {
-        if (!record) return;
-        if (record.status === "ready") {
-          finish(
-            uploadedVideoDoc(videoId, "ready", record.thumbnailUrl),
-            record.durationSeconds === null ? {} : { durationSeconds: record.durationSeconds },
-            { phase: "idle" },
-          );
-        } else if (record.status === "failed") {
-          finish(
-            uploadedVideoDoc(videoId, "failed"),
-            {},
-            { phase: "error", message: record.error ?? ENCODING_FAILED },
-          );
-        } else if (record.status === "processing") {
-          setState({ phase: "processing", progress: record.progress });
-        }
-      },
-      () => setState({ phase: "error", message: GENERIC_ERROR }),
-    );
-  }, []);
-
-  // Resume following a video that was still encoding when the page was last open.
-  const processingId = current?.status === "processing" ? current.videoId : null;
+  // Resume following a video that was still processing when the page was last open.
+  const { follow } = upload;
+  const pendingVideoId = current?.status === "processing" ? current.videoId : null;
+  const pendingUploadId = current?.status === "processing" ? current.uploadId : null;
   useEffect(() => {
-    if (processingId && state.phase === "idle") follow(processingId);
-    return unfollow;
-    // Only re-run when the video being encoded changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [processingId, follow]);
-
-  useEffect(() => () => cancelUpload.current?.(), []);
-
-  const start = async (file: File, title: string) => {
-    if (!uploadsEnabled) return;
-    // A replacement supersedes any video still encoding.
-    unfollow();
-    setState({ phase: "uploading", progress: 0 });
-    try {
-      const { videoId, uploadUrl } = unwrap(
-        await startVideoUploadAction({
-          idToken: await getIdToken(),
-          title,
-          access: targetRef.current.kind === "short" ? "free" : "pass",
-          contentType: file.type.startsWith("video/") ? file.type : UNKNOWN_VIDEO_TYPE,
-        }),
-      );
-      await setVideo(targetRef.current, uploadedVideoDoc(videoId, "uploading"));
-      cancelUpload.current = uploadVideoFile(uploadUrl, file, {
-        onProgress: (progress) => setState({ phase: "uploading", progress }),
-        onError: () => setState({ phase: "error", message: "The upload stopped. Try again." }),
-        onDone: () => {
-          cancelUpload.current = null;
-          setState({ phase: "processing", progress: 0 });
-          void (async () => {
-            try {
-              unwrap(await finishVideoUploadAction({ idToken: await getIdToken(), videoId }));
-              await setVideo(targetRef.current, uploadedVideoDoc(videoId, "processing"));
-              follow(videoId);
-            } catch (error) {
-              setState({ phase: "error", message: messageFor(error) });
-            }
-          })();
-        },
-      });
-    } catch (error) {
-      setState({ phase: "error", message: messageFor(error) });
+    if (pendingVideoId && pendingUploadId && uploadsEnabled) {
+      follow({ videoId: pendingVideoId, uploadId: pendingUploadId });
     }
+  }, [pendingVideoId, pendingUploadId, uploadsEnabled, follow]);
+
+  const start = (file: File) => {
+    if (uploadsEnabled) void upload.start(file, metadata);
   };
 
-  const cancel = () => {
-    cancelUpload.current?.();
-    cancelUpload.current = null;
-    setState({ phase: "idle" });
+  /** Re-processes the last failed upload of this slot, from the file the server kept. */
+  const retryIds: UploadedIds | null =
+    upload.state.phase === "failed"
+      ? upload.state.ids
+      : current?.status === "failed" && current.videoId && current.uploadId
+        ? { videoId: current.videoId, uploadId: current.uploadId }
+        : null;
+  const retry = () => {
+    if (retryIds) void upload.retry(retryIds);
   };
 
-  return { state, start, cancel, canUpload: uploadsEnabled };
+  /** Uses a video already on the streaming API (e.g. uploaded from the Videos page). */
+  const attach = async (video: StreamVideo) => {
+    const ids = { videoId: video.id, uploadId: video.uploadId ?? "" };
+    const extra = video.duration ? { durationSeconds: video.duration } : {};
+    await setVideo(targetRef.current, streamVideoDoc(ids, "ready"), extra);
+  };
+
+  return {
+    state: upload.state,
+    start,
+    cancel: upload.cancel,
+    retry: retryIds ? retry : null,
+    attach,
+    canUpload: uploadsEnabled,
+  };
 }
