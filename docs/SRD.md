@@ -65,9 +65,10 @@ Paid plans and billing, multiple profiles per account, downloads/offline, admin 
  │  Cloud Functions (phase 2) · Hosting · Analytics    │
  └─────────────────────────────────────────────────────┘
         │
- ┌──────▼──────────────┐
- │ Video CDN / storage │  MP4 today → HLS/DASH (phase 2)
- └─────────────────────┘
+ ┌──────▼─────────────────────────────────────────────┐
+ │ Google Cloud: Cloud Storage (media) · Cloud Run job │
+ │ (ffmpeg → HLS) · signed playback via the website    │
+ └─────────────────────────────────────────────────────┘
 ```
 
 **Catalogue source.** In the MVP the catalogue (titles, episodes, artwork, video URLs) ships with the web app as typed data behind a service layer (`src/features/catalog/services/catalog.service.ts`). This keeps pages prerendered and instant. Phase 2 moves the catalogue into Firestore (`titles`, `titles/{id}/episodes`) managed by an admin CMS; only the service bodies change. Mobile apps should read the catalogue from Firestore from day one (see §8.1).
@@ -136,7 +137,7 @@ Each requirement has an ID, priority (**M**ust / **S**hould / **C**ould), the pl
 | PLY-06 | "Up next" card at the end of an episode; Next-episode control.                      | M                 | ✅  |
 | PLY-07 | Progress saved every 10 s and on pause/end for signed-in viewers; resume on return. | M                 | ✅  |
 | PLY-08 | Episode list beside the player highlights the episode playing.                      | M                 | ✅  |
-| PLY-09 | Adaptive streaming (HLS/DASH) with multiple renditions.                             | M (phase 2)       | ⬜  |
+| PLY-09 | Adaptive streaming (HLS/DASH) with multiple renditions.                             | M (phase 2)       | ✅  |
 | PLY-10 | Subtitles/captions (WebVTT) and audio tracks.                                       | M (accessibility) | ⬜  |
 | PLY-11 | Playback speed, picture-in-picture, AirPlay/Chromecast.                             | S                 | ⬜  |
 | PLY-12 | DRM (Widevine/FairPlay) for licensed content.                                       | C                 | ⬜  |
@@ -206,7 +207,7 @@ Pricing follows the short-drama and streaming norm: free sampling, then a cheap 
 | PAY-05 | Plans page with both passes and FAQ; "Get a pass" in the header for viewers without one.                                                                                                                                                                | M   | ✅  |
 | PAY-06 | Account shows the pass, when it ends or renews, and opens Stripe's billing portal for the Monthly Pass.                                                                                                                                                 | M   | ✅  |
 | PAY-07 | A pass is recorded from the success page and from Stripe's webhook, counted once per checkout.                                                                                                                                                          | M   | ✅  |
-| PAY-08 | Video URLs are signed (Bunny token authentication) so the preview limit can't be bypassed by copying the stream URL.                                                                                                                                    | S   | ⬜  |
+| PAY-08 | Video URLs are signed and short-lived; without a pass the server only signs the free preview of each video, so copying a stream URL can't bypass the limit.                                                                                             | S   | ✅  |
 | PAY-09 | Passes in the mobile apps (Apple and Google require in-app purchase for digital content bought in an app).                                                                                                                                              | S   | ⬜  |
 
 ---
@@ -302,8 +303,13 @@ shorts/{shortId}
   showId, caption (1–200), order, video?, published, updatedAt
 
 video (embedded map)
-  provider: bunny|url, status: uploading|processing|ready|failed, url (HLS playlist or file),
-  thumbnailUrl?, bunnyVideoId?, credit?
+  provider: gcs|url, status: uploading|processing|ready|failed,
+  url (gcs: /api/play/<videoId>/master.m3u8, signed on request; url: a plain file),
+  thumbnailUrl?, videoId?, credit?
+
+videos/{videoId}                   uploaded videos (server and encoder job only; admins read)
+  title, status, access: free|pass, progress (0–1), durationSeconds?, thumbnailUrl?, error?,
+  createdAt, updatedAt
 ```
 
 Viewers only see documents with `published: true`; an episode, film or Short can only be published once its `video.status` is `ready`.
@@ -333,17 +339,20 @@ Use distributed counters or Cloud Functions to maintain `likeCount` / `commentCo
 - Likes: public read; create/delete only the document named after your own uid.
 - Catalogue (`shows`, `episodes`, `shorts`): anyone reads published documents; only uids listed in `admin/{uid}` read drafts and write, with every field validated and publishing blocked until the video is ready.
 - `admin`: a user can read only their own entry; nobody can write it from an app.
+- `videos`: admins read (to follow encoding); nobody can write from an app.
 - `entitlements`: a user can read only their own pass; nobody can write it from an app (the server uses the Admin SDK). `billingSessions` is closed to apps entirely.
 - Everything else is denied.
 
-### 6.4 Media storage (Bunny)
+### 6.4 Media storage (Google Cloud)
 
-Firebase stays on the free Spark plan; media lives on Bunny.net:
+Media lives in Cloud Storage in the Firebase project's Google Cloud project (Blaze plan). Setup:
+`docs/VIDEO_PIPELINE.md`.
 
 ```
-Bunny Stream library   one video per episode / film / Short → encoded to adaptive HLS
-                       (360p–1080p, 4–6 s chunks) → https://<stream-cdn>/<videoId>/playlist.m3u8
-Bunny Storage zone     backdrops/<showId>-<timestamp>.<ext> → served by its pull zone CDN
+Private media bucket   sources/<videoId>/source            the uploaded file
+                       hls/<videoId>/master.m3u8, v<n>/index.m3u8, v<n>/seg_<n>.ts
+                                                           360p–1080p, 6 s segments
+Public bucket          backdrops/<showId>-<timestamp>.<ext>, thumbnails/<videoId>.jpg
 ```
 
 ---
@@ -398,11 +407,11 @@ Web reads `NEXT_PUBLIC_FIREBASE_*` variables (see `.env.example`). Mobile apps u
 
 ### 8.2 Video
 
-- **Upload (admin, `/admin`):** the Bunny Stream API key and storage password are server-only environment variables (`BUNNY_STREAM_API_KEY`, `BUNNY_STORAGE_PASSWORD`). Server Actions on the website check that the caller is an admin (by reading their `admin/{uid}` document with their own Firebase ID token), then create the video on Bunny and return a signature valid for that one video. The browser uploads the file straight to Bunny in resumable chunks (tus), so large videos never pass through the website's server. Encoding is followed through a Server Action, and the item is marked `ready` in Firestore with its real duration. Background images (up to 5 MB) are sent to Bunny Storage through a Server Action.
-- **Playback:** adaptive HLS from Bunny's CDN. Safari, iOS and Android play it natively; other browsers use `hls.js`. Plain MP4 links still work.
+- **Upload (admin, `/admin`):** Server Actions check that the caller is an admin (by reading their `admin/{uid}` document with their own Firebase ID token), create `videos/{videoId}` and open a Cloud Storage resumable upload session for that one file. The browser sends the file straight to Cloud Storage in 8 MB chunks, resuming after dropped connections, so large videos never pass through the website's server. When it finishes, the website starts the encoder Cloud Run job (`worker/`): one ffmpeg run streams the source from storage and writes every quality (360p–1080p, aligned keyframes, 6 s segments) plus a thumbnail, uploading segments as they're made. The job reports progress in `videos/{videoId}`; the admin page follows it live and marks the item `ready` with its real duration. Background images (up to 5 MB) go to the public bucket through a Server Action.
+- **Playback:** the catalogue stores `/api/play/<videoId>/master.m3u8`. The player asks a Server Action for a signed link (an HMAC token valid for 4 hours). Shorts and viewers with an active pass get the whole video; everyone else gets playlists that end after the free preview. The website serves the playlists and signs every segment as a Cloud Storage link that expires with the token. Safari, iOS and Android play HLS natively; other browsers use `hls.js`. Plain MP4 links still work.
 - **Freshness:** the website caches the catalogue for about a minute; the app re-reads it after a minute and uses Firestore's offline cache.
 - **Notifications:** the app subscribes to the topic `show-<showId>` for each title in My List. Admins send "new episode" messages to that topic from the Firebase console (optionally with custom data `showId` so tapping opens the title).
-- **Known limits on the free plan:** encoding is only followed while an admin page is open (reopening resumes it); playback links are public (enable Bunny token authentication once a server step exists); notifications are sent manually.
+- **Known limits:** the catalogue entry is marked `ready` by the admin page, so it updates when an admin page is open (reopening catches up; encoding itself runs on its own). The preview cut is per video: without a pass a viewer can reach the first minutes of each video, and the 24-hour shared allowance is enforced by the player. Notifications are sent manually.
 
 ### 8.3 Hosting
 

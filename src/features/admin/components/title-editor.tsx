@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ButtonLink } from "@/components/ui/button-link";
 import { BackdropUploader } from "@/features/admin/components/backdrop-uploader";
-import { BunnySetupNotice } from "@/features/admin/components/bunny-setup-notice";
+import { UploadsSetupNotice } from "@/features/admin/components/uploads-setup-notice";
 import { EpisodeManager } from "@/features/admin/components/episode-manager";
 import { NotifyCallout } from "@/features/admin/components/notify-callout";
 import { TitleForm } from "@/features/admin/components/title-form";
@@ -54,7 +54,7 @@ export function TitleEditor({ showId }: { showId: string }) {
   };
 
   const onDelete = () => {
-    if (!window.confirm(`Delete “${doc.title}” and all its episodes? Videos stay on Bunny.`))
+    if (!window.confirm(`Delete “${doc.title}” and all its episodes? Video files stay in storage.`))
       return;
     run(async () => {
       await deleteShow(showId);
@@ -98,7 +98,7 @@ export function TitleEditor({ showId }: { showId: string }) {
           That didn’t work. Check your connection and try again.
         </p>
       ) : null}
-      <BunnySetupNotice />
+      <UploadsSetupNotice />
       {isFilm && !canPublish ? (
         <p className="text-sm text-soft">
           Upload the film and wait for it to finish encoding to publish.

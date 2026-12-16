@@ -13,16 +13,16 @@ const PERCENT = 100;
 
 type VideoUploaderProps = {
   target: VideoTarget;
-  /** Name for the video in the Bunny library, e.g. "Neon Rain · E3". */
+  /** Name kept with the uploaded video, e.g. "Neon Rain · E3". */
   title: string;
   video: VideoDoc | null | undefined;
 };
 
-/** Pick a file → uploads to Bunny → encodes → marked ready in Firestore. */
+/** Pick a file → uploads to Cloud Storage → encodes → marked ready in Firestore. */
 export function VideoUploader({ target, title, video }: VideoUploaderProps) {
   const inputId = useId();
   const { state, start, cancel, canUpload } = useVideoUpload(target, video);
-  // While Bunny encodes, the admin can still replace the file (e.g. if encoding stalls).
+  // While the video encodes, the admin can still replace the file (e.g. if encoding stalls).
   const uploading = state.phase === "uploading";
 
   const onPick = (event: ChangeEvent<HTMLInputElement>) => {

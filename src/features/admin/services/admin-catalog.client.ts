@@ -221,7 +221,7 @@ export async function deleteShort(id: string): Promise<void> {
   await deleteDoc(doc(db(), "shorts", id));
 }
 
-/** Deletes a title and its episodes. Videos and images stay on Bunny. */
+/** Deletes a title and its episodes. Video and image files stay in storage. */
 export async function deleteShow(id: string): Promise<void> {
   const episodes = await getDocs(collection(db(), "shows", id, "episodes"));
   const refs = [...episodes.docs.map((item) => item.ref), doc(db(), "shows", id)];

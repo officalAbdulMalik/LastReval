@@ -39,7 +39,7 @@ These credentials are only valid in the emulator. Never reuse them on the real p
 1. Make the test account an admin: in the emulator UI (http://127.0.0.1:4000 → Firestore) create the document `admin/<uid of the test account>` with no fields. On the real project, do the same in the Firebase console.
 2. Run the site with emulators (`NEXT_PUBLIC_FIREBASE_USE_EMULATORS=true npm run dev`) and open http://localhost:3000/admin.
 3. Click **New title** to add a film or series.
-4. Uploads need Bunny: fill the `NEXT_PUBLIC_BUNNY_*` values, `BUNNY_STREAM_API_KEY` and `BUNNY_STORAGE_PASSWORD` in `.env.local`, then restart the site. Bunny is a real service, so test uploads go to your real Bunny library even when Firebase runs on the emulators.
+4. Uploads need Google Cloud: follow `docs/VIDEO_PIPELINE.md`, fill `MEDIA_BUCKET`, `PUBLIC_MEDIA_BUCKET`, `ENCODER_REGION`, `ENCODER_JOB`, `PLAYBACK_TOKEN_SECRET` and `FIREBASE_SERVICE_ACCOUNT_KEY` in `.env.local`, then restart the site. Encoding runs on the real project, so test uploads and playback of uploaded videos need the site running **without** the emulators (the encoder can't reach a Firestore emulator on your machine).
 
 ## 5. Passes and payments (Stripe test mode)
 

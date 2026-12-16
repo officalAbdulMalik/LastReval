@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { VIDEO_ID_PATTERN } from "@/features/media/constants";
+import { videoAccessSchema } from "@/features/media/schemas/video-record.schema";
+
 const MEGABYTE = 1024 * 1024;
 /** Largest background image the admin accepts. next.config.ts allows a little more for the request. */
 export const MAX_IMAGE_BYTES = 5 * MEGABYTE;
@@ -11,16 +14,21 @@ export const IMAGE_EXTENSIONS = {
   "image/webp": "webp",
 } as const;
 
+/** Browsers don't know every video type (e.g. some .mkv files); those upload as plain bytes. */
+export const UNKNOWN_VIDEO_TYPE = "application/octet-stream";
+
 const idTokenSchema = z.string().min(1);
 
 export const startVideoUploadSchema = z.object({
   idToken: idTokenSchema,
   title: z.string().trim().min(1).max(200),
+  access: videoAccessSchema,
+  contentType: z.union([z.string().regex(/^video\/[\w.+-]{1,60}$/), z.literal(UNKNOWN_VIDEO_TYPE)]),
 });
 
-export const encodingStateSchema = z.object({
+export const finishVideoUploadSchema = z.object({
   idToken: idTokenSchema,
-  videoId: z.string().regex(/^[0-9a-f-]{36}$/i),
+  videoId: z.string().regex(VIDEO_ID_PATTERN),
 });
 
 export const backdropUploadSchema = z.object({

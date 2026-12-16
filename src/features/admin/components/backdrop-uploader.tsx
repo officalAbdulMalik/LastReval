@@ -3,9 +3,9 @@
 import Image from "next/image";
 import { useId, useState, type ChangeEvent } from "react";
 
-import { uploadBackdropAction } from "@/features/admin/actions/bunny.actions";
+import { uploadBackdropAction } from "@/features/admin/actions/media.actions";
 import { useAdminSession } from "@/features/admin/hooks/use-admin-session";
-import { IMAGE_EXTENSIONS, MAX_IMAGE_BYTES } from "@/features/admin/schemas/bunny-upload.schema";
+import { IMAGE_EXTENSIONS, MAX_IMAGE_BYTES } from "@/features/admin/schemas/media-upload.schema";
 import { getIdToken } from "@/features/auth/services/auth.client";
 
 const ACCEPTED = Object.keys(IMAGE_EXTENSIONS).join(",");
@@ -16,7 +16,7 @@ type BackdropUploaderProps = {
   onUploaded: (url: string) => Promise<void>;
 };
 
-/** Uploads the title's background image to Bunny Storage and saves its URL. */
+/** Uploads the title’s background image to public storage and saves its URL. */
 export function BackdropUploader({ showId, url, onUploaded }: BackdropUploaderProps) {
   const inputId = useId();
   const { uploadsEnabled } = useAdminSession();

@@ -1,57 +1,69 @@
 "use server";
 
+import { headers } from "next/headers";
+
 import {
   backdropUploadSchema,
-  encodingStateSchema,
+  finishVideoUploadSchema,
   IMAGE_EXTENSIONS,
   startVideoUploadSchema,
-} from "@/features/admin/schemas/bunny-upload.schema";
+} from "@/features/admin/schemas/media-upload.schema";
 import { isAdminToken } from "@/features/admin/services/admin-auth.service";
+import type { VideoAccess } from "@/features/media/schemas/video-record.schema";
+import { MediaError } from "@/features/media/services/media-error";
+import { savePublicImage } from "@/features/media/services/media-storage.service";
 import {
-  BunnyError,
   createVideoUpload,
-  getEncodingState,
-  uploadImage,
-} from "@/features/admin/services/bunny.service";
-import type { EncodingState, VideoUploadTicket } from "@/features/admin/types";
+  finishVideoUpload,
+} from "@/features/media/services/video-upload.service";
+import type { VideoUploadTicket } from "@/features/media/types";
 import type { ActionResult } from "@/types/action-result";
 
 const INVALID_INPUT = "That request wasn’t valid. Reload the page and try again.";
 const NOT_ADMIN = "Your admin sign-in has expired. Sign in again.";
 const GENERIC_ERROR = "Something went wrong. Check your connection and try again.";
 
-/** Runs a Bunny call for a verified admin and maps failures to safe messages. */
+/** Runs a media call for a verified admin and maps failures to safe messages. */
 async function asAdmin<T>(idToken: string, run: () => Promise<T>): Promise<ActionResult<T>> {
   try {
     if (!(await isAdminToken(idToken))) return { ok: false, error: NOT_ADMIN };
     return { ok: true, data: await run() };
   } catch (error) {
-    if (error instanceof BunnyError) return { ok: false, error: error.message };
-    console.error("Admin Bunny action failed", error);
+    if (error instanceof MediaError) return { ok: false, error: error.message };
+    console.error("Admin media action failed", error);
     return { ok: false, error: GENERIC_ERROR };
   }
 }
 
-/** Creates the video on Bunny and returns a signed ticket the browser uploads with. */
+/** Creates the video and returns the upload session the browser sends the file to. */
 export async function startVideoUploadAction(input: {
   idToken: string;
   title: string;
+  access: VideoAccess;
+  contentType: string;
 }): Promise<ActionResult<VideoUploadTicket>> {
   const parsed = startVideoUploadSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: INVALID_INPUT };
-  return asAdmin(parsed.data.idToken, () => createVideoUpload(parsed.data.title));
+  // The upload session only answers this site's browser requests (CORS).
+  const origin = (await headers()).get("origin");
+  const { idToken, title, access, contentType } = parsed.data;
+  return asAdmin(idToken, () => createVideoUpload({ title, access, contentType, origin }));
 }
 
-export async function getEncodingStateAction(input: {
+/** Called once the browser has sent the whole file: starts encoding. */
+export async function finishVideoUploadAction(input: {
   idToken: string;
   videoId: string;
-}): Promise<ActionResult<EncodingState>> {
-  const parsed = encodingStateSchema.safeParse(input);
+}): Promise<ActionResult<null>> {
+  const parsed = finishVideoUploadSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: INVALID_INPUT };
-  return asAdmin(parsed.data.idToken, () => getEncodingState(parsed.data.videoId));
+  return asAdmin(parsed.data.idToken, async () => {
+    await finishVideoUpload(parsed.data.videoId);
+    return null;
+  });
 }
 
-/** Stores a title's background image on Bunny and returns its CDN URL. */
+/** Stores a title's background image and returns its public address. */
 export async function uploadBackdropAction(form: FormData): Promise<ActionResult<string>> {
   const parsed = backdropUploadSchema.safeParse({
     idToken: form.get("idToken"),
@@ -65,7 +77,7 @@ export async function uploadBackdropAction(form: FormData): Promise<ActionResult
 
   const { idToken, showId, file } = parsed.data;
   const extension = IMAGE_EXTENSIONS[file.type as keyof typeof IMAGE_EXTENSIONS];
-  // A new name each time, so the CDN never serves a stale copy.
+  // A new name each time, so browsers never show a stale copy.
   const path = `backdrops/${showId}-${Date.now()}.${extension}`;
-  return asAdmin(idToken, () => uploadImage(path, file));
+  return asAdmin(idToken, () => savePublicImage(path, file));
 }

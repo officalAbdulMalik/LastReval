@@ -3,17 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
-  getEncodingStateAction,
+  finishVideoUploadAction,
   startVideoUploadAction,
-} from "@/features/admin/actions/bunny.actions";
+} from "@/features/admin/actions/media.actions";
 import { useAdminSession } from "@/features/admin/hooks/use-admin-session";
+import { UNKNOWN_VIDEO_TYPE } from "@/features/admin/schemas/media-upload.schema";
 import { setVideo, type VideoTarget } from "@/features/admin/services/admin-catalog.client";
-import { bunnyVideoDoc, uploadBunnyVideo } from "@/features/admin/services/bunny.client";
+import { subscribeToVideoRecord } from "@/features/admin/services/video-record.client";
+import { uploadedVideoDoc, uploadVideoFile } from "@/features/admin/services/video-upload.client";
 import { getIdToken } from "@/features/auth/services/auth.client";
 import type { VideoDoc } from "@/features/catalog/schemas/catalog.schema";
 import type { ActionResult } from "@/types/action-result";
-
-const POLL_INTERVAL_MS = 5000;
 
 export type UploadPhase =
   | { phase: "idle" }
@@ -22,6 +22,7 @@ export type UploadPhase =
   | { phase: "error"; message: string };
 
 const GENERIC_ERROR = "Something went wrong. Check your connection and try again.";
+const ENCODING_FAILED = "This file couldn’t be encoded. Try another file.";
 
 /** A failed Server Action whose message is already safe to show. */
 class ActionError extends Error {}
@@ -36,62 +37,66 @@ function unwrap<T>(result: ActionResult<T>): T {
 }
 
 /**
- * Uploads a video file to Bunny Stream for one episode, film or Short, and keeps Firestore in
- * step: "uploading" → "processing" → "ready" (with the real duration) or "failed".
- * Encoding is followed while this page is open; reopening the page resumes following it.
+ * Uploads a video file for one episode, film or Short to Cloud Storage, starts encoding, and keeps
+ * Firestore in step: "uploading" → "processing" → "ready" (with the real duration) or "failed".
+ * Shorts play in full for everyone; films and episodes need a pass after the free preview.
+ * Encoding runs on its own; reopening the page picks its progress up again.
  */
 export function useVideoUpload(target: VideoTarget, current: VideoDoc | null | undefined) {
-  const { config, uploadsEnabled } = useAdminSession();
+  const { uploadsEnabled } = useAdminSession();
   const [state, setState] = useState<UploadPhase>({ phase: "idle" });
   const cancelUpload = useRef<(() => void) | null>(null);
-  const pollTimer = useRef<number | undefined>(undefined);
-  // Callbacks from the upload and polling outlive renders; they read the latest target here.
+  const stopFollowing = useRef<(() => void) | null>(null);
+  // Callbacks from the upload and Firestore outlive renders; they read the latest target here.
   const targetRef = useRef(target);
   useEffect(() => {
     targetRef.current = target;
   }, [target]);
 
-  const stopPolling = () => window.clearTimeout(pollTimer.current);
+  const unfollow = () => {
+    stopFollowing.current?.();
+    stopFollowing.current = null;
+  };
 
-  const follow = useCallback(
-    (videoId: string) => {
-      if (!config || !uploadsEnabled) return;
-      stopPolling();
-      const check = async () => {
-        try {
-          const encoding = unwrap(
-            await getEncodingStateAction({ idToken: await getIdToken(), videoId }),
+  const follow = useCallback((videoId: string) => {
+    unfollow();
+    const finish = (doc: VideoDoc, extra: { durationSeconds?: number }, next: UploadPhase) => {
+      unfollow();
+      setVideo(targetRef.current, doc, extra).then(
+        () => setState(next),
+        (error: unknown) => setState({ phase: "error", message: messageFor(error) }),
+      );
+    };
+
+    stopFollowing.current = subscribeToVideoRecord(
+      videoId,
+      (record) => {
+        if (!record) return;
+        if (record.status === "ready") {
+          finish(
+            uploadedVideoDoc(videoId, "ready", record.thumbnailUrl),
+            record.durationSeconds === null ? {} : { durationSeconds: record.durationSeconds },
+            { phase: "idle" },
           );
-          if (encoding.state === "processing") {
-            setState({ phase: "processing", progress: encoding.progress });
-            pollTimer.current = window.setTimeout(() => void check(), POLL_INTERVAL_MS);
-            return;
-          }
-          const ready = encoding.state === "ready";
-          await setVideo(
-            targetRef.current,
-            bunnyVideoDoc(config, videoId, ready ? "ready" : "failed"),
-            ready ? { durationSeconds: encoding.durationSeconds } : {},
+        } else if (record.status === "failed") {
+          finish(
+            uploadedVideoDoc(videoId, "failed"),
+            {},
+            { phase: "error", message: record.error ?? ENCODING_FAILED },
           );
-          setState(
-            ready
-              ? { phase: "idle" }
-              : { phase: "error", message: "Bunny couldn’t encode this file." },
-          );
-        } catch (error) {
-          setState({ phase: "error", message: messageFor(error) });
+        } else if (record.status === "processing") {
+          setState({ phase: "processing", progress: record.progress });
         }
-      };
-      void check();
-    },
-    [config, uploadsEnabled],
-  );
+      },
+      () => setState({ phase: "error", message: GENERIC_ERROR }),
+    );
+  }, []);
 
   // Resume following a video that was still encoding when the page was last open.
-  const processingId = current?.status === "processing" ? current.bunnyVideoId : null;
+  const processingId = current?.status === "processing" ? current.videoId : null;
   useEffect(() => {
     if (processingId && state.phase === "idle") follow(processingId);
-    return stopPolling;
+    return unfollow;
     // Only re-run when the video being encoded changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [processingId, follow]);
@@ -99,23 +104,35 @@ export function useVideoUpload(target: VideoTarget, current: VideoDoc | null | u
   useEffect(() => () => cancelUpload.current?.(), []);
 
   const start = async (file: File, title: string) => {
-    if (!config || !uploadsEnabled) return;
+    if (!uploadsEnabled) return;
     // A replacement supersedes any video still encoding.
-    stopPolling();
+    unfollow();
     setState({ phase: "uploading", progress: 0 });
     try {
-      const ticket = unwrap(await startVideoUploadAction({ idToken: await getIdToken(), title }));
-      const { videoId } = ticket;
-      await setVideo(targetRef.current, bunnyVideoDoc(config, videoId, "uploading"));
-      cancelUpload.current = uploadBunnyVideo(config, ticket, file, {
+      const { videoId, uploadUrl } = unwrap(
+        await startVideoUploadAction({
+          idToken: await getIdToken(),
+          title,
+          access: targetRef.current.kind === "short" ? "free" : "pass",
+          contentType: file.type.startsWith("video/") ? file.type : UNKNOWN_VIDEO_TYPE,
+        }),
+      );
+      await setVideo(targetRef.current, uploadedVideoDoc(videoId, "uploading"));
+      cancelUpload.current = uploadVideoFile(uploadUrl, file, {
         onProgress: (progress) => setState({ phase: "uploading", progress }),
         onError: () => setState({ phase: "error", message: "The upload stopped. Try again." }),
         onDone: () => {
           cancelUpload.current = null;
           setState({ phase: "processing", progress: 0 });
-          void setVideo(targetRef.current, bunnyVideoDoc(config, videoId, "processing"))
-            .then(() => follow(videoId))
-            .catch((error: unknown) => setState({ phase: "error", message: messageFor(error) }));
+          void (async () => {
+            try {
+              unwrap(await finishVideoUploadAction({ idToken: await getIdToken(), videoId }));
+              await setVideo(targetRef.current, uploadedVideoDoc(videoId, "processing"));
+              follow(videoId);
+            } catch (error) {
+              setState({ phase: "error", message: messageFor(error) });
+            }
+          })();
         },
       });
     } catch (error) {
@@ -129,5 +146,5 @@ export function useVideoUpload(target: VideoTarget, current: VideoDoc | null | u
     setState({ phase: "idle" });
   };
 
-  return { state, start, cancel, canUpload: Boolean(config && uploadsEnabled) };
+  return { state, start, cancel, canUpload: uploadsEnabled };
 }

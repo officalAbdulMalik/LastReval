@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
-import { BunnySetupNotice } from "@/features/admin/components/bunny-setup-notice";
+import { UploadsSetupNotice } from "@/features/admin/components/uploads-setup-notice";
 import { VideoUploader } from "@/features/admin/components/video-uploader";
 import { useAdminSubscription } from "@/features/admin/hooks/use-admin-subscription";
 import {
@@ -57,7 +57,7 @@ export function ShortsManager() {
           Upload vertical (9:16) clips. Viewers see published ones in order.
         </p>
       </header>
-      <BunnySetupNotice />
+      <UploadsSetupNotice />
       <ol className="flex flex-col gap-3">
         {shorts.data.map((short) => (
           <ShortRow key={short.id} short={short} showTitle={titleOf(short.doc.showId)} />

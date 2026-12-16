@@ -30,7 +30,11 @@ export function EpisodeRow({ showId, showTitle, episode, seasonIndex }: EpisodeR
   };
 
   const onDelete = () => {
-    if (window.confirm(`Delete episode ${doc.number} “${doc.title}”? Its video stays on Bunny.`)) {
+    if (
+      window.confirm(
+        `Delete episode ${doc.number} “${doc.title}”? Its video file stays in storage.`,
+      )
+    ) {
       run(() => deleteEpisode(showId, doc.number));
     }
   };

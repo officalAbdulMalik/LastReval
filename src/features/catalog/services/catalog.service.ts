@@ -23,7 +23,7 @@ import type {
 } from "@/features/catalog/types";
 import { getServerFirestore } from "@/lib/firestore-server";
 
-// The catalogue is published from the admin into Firestore; videos and images live on Bunny.
+// The catalogue is published from the admin into Firestore; videos and images live in Cloud Storage.
 // Reads are cached briefly, so a newly published title appears on the site within about a minute.
 
 const CATALOG_TAG = "catalog";

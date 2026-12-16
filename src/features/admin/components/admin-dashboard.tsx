@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { ButtonLink } from "@/components/ui/button-link";
 import { EmptyState } from "@/components/ui/empty-state";
-import { BunnySetupNotice } from "@/features/admin/components/bunny-setup-notice";
+import { UploadsSetupNotice } from "@/features/admin/components/uploads-setup-notice";
 import { useAdminSubscription } from "@/features/admin/hooks/use-admin-subscription";
 import {
   subscribeToAdminShows,
@@ -33,7 +33,7 @@ export function AdminDashboard() {
         </div>
       </header>
 
-      <BunnySetupNotice />
+      <UploadsSetupNotice />
 
       {shows.status === "loading" ? <p className="text-soft">Loading titles…</p> : null}
       {shows.status === "error" ? (

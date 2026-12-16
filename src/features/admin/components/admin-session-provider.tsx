@@ -2,19 +2,12 @@
 
 import { createContext, useMemo, type ReactNode } from "react";
 
-import { bunnyConfig, type BunnyConfig } from "@/lib/env";
-
 type AdminSession = {
-  /** Public Bunny settings from env; null when they aren't filled in. */
-  config: BunnyConfig | null;
-  /** True when the server has the Bunny keys and the public settings are filled in. */
+  /** True when the server has the storage and encoder settings it needs for uploads. */
   uploadsEnabled: boolean;
 };
 
-export const AdminSessionContext = createContext<AdminSession>({
-  config: null,
-  uploadsEnabled: false,
-});
+export const AdminSessionContext = createContext<AdminSession>({ uploadsEnabled: false });
 
 type AdminSessionProviderProps = {
   uploadsEnabled: boolean;
@@ -22,10 +15,7 @@ type AdminSessionProviderProps = {
 };
 
 export function AdminSessionProvider({ uploadsEnabled, children }: AdminSessionProviderProps) {
-  const value = useMemo(
-    () => ({ config: bunnyConfig, uploadsEnabled: uploadsEnabled && bunnyConfig !== null }),
-    [uploadsEnabled],
-  );
+  const value = useMemo(() => ({ uploadsEnabled }), [uploadsEnabled]);
 
   return <AdminSessionContext value={value}>{children}</AdminSessionContext>;
 }

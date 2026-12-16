@@ -35,7 +35,7 @@ type ShowBase = {
   highlight?: Highlight;
   /** Drawn fallback artwork, shown when there is no backdrop image. */
   art: ShowArt;
-  /** Uploaded background image (Bunny Storage CDN). */
+  /** Uploaded background image (public Cloud Storage). */
   backdropUrl?: string;
 };
 
@@ -43,7 +43,7 @@ type ShowBase = {
 export type Show = ShowBase &
   ({ format: "series"; episodeCount: number } | { format: "film"; runtimeMinutes: number });
 
-/** What the player plays: an HLS playlist from Bunny Stream, or a plain video file. */
+/** What the player plays: an uploaded video (signed HLS from `/api/play`), or a plain video file. */
 export type VideoSource = {
   url: string;
   durationSeconds: number;

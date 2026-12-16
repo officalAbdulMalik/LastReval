@@ -46,15 +46,33 @@ export const showArtSchema = z.union([
   }),
 ]);
 
-/** A video hosted on Bunny Stream (HLS), or a plain file URL (the bundled samples). */
+/**
+ * A video uploaded through the admin and encoded to HLS (`gcs`; `url` is the address the player
+ * asks the server to sign), or a plain file URL (the bundled samples).
+ */
 export const videoDocSchema = z.object({
-  provider: z.enum(["bunny", "url"]),
+  provider: z.enum(["gcs", "url"]),
   status: videoStatusSchema,
   url: z.string().max(500),
   thumbnailUrl: z.string().max(500).nullish(),
-  bunnyVideoId: z.string().max(80).nullish(),
+  videoId: z.string().max(80).nullish(),
   credit: z.string().max(200).nullish(),
 });
+
+/**
+ * Videos from the retired Bunny Stream library no longer play. They read as "no video", so the
+ * title stays listed in the admin and a new file can be uploaded in its place.
+ */
+function withoutRetiredVideo(value: unknown): unknown {
+  const retired =
+    typeof value === "object" &&
+    value !== null &&
+    "provider" in value &&
+    value.provider === "bunny";
+  return retired ? null : value;
+}
+
+const storedVideoSchema = z.preprocess(withoutRetiredVideo, videoDocSchema.nullable());
 
 export const showDocSchema = z.object({
   title: z.string().min(1).max(120),
@@ -78,7 +96,7 @@ export const showDocSchema = z.object({
   episodeCount: z.number().int().min(0),
   runtimeMinutes: z.number().int().nullish(),
   /** Films only: the one video they play. */
-  video: videoDocSchema.nullish(),
+  video: z.preprocess(withoutRetiredVideo, videoDocSchema.nullish()),
   mediaCredit: z.string().max(200).nullish(),
 });
 
@@ -89,7 +107,7 @@ export const episodeDocSchema = z.object({
   title: z.string().min(1).max(120),
   synopsis: z.string().max(2000),
   durationSeconds: z.number().min(0),
-  video: videoDocSchema.nullable(),
+  video: storedVideoSchema,
   published: z.boolean(),
 });
 
@@ -97,7 +115,7 @@ export const shortDocSchema = z.object({
   showId: z.string(),
   caption: z.string().min(1).max(200),
   order: z.number().int(),
-  video: videoDocSchema.nullable(),
+  video: storedVideoSchema,
   published: z.boolean(),
 });
 

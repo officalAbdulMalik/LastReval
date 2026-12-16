@@ -2,7 +2,8 @@ rules_version = '2';
 
 // Lumora Firestore security rules.
 // Firestore holds the catalogue (published by admins), per-user data and community content.
-// Videos and images live on Bunny; only their URLs are stored here. Every write is checked here.
+// Videos and images live in Cloud Storage; only their addresses are stored here. Every write is
+// checked here.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -47,13 +48,23 @@ service cloud.firestore {
 
     function validVideo(video) {
       return video is map
-        && video.keys().hasOnly(['provider', 'status', 'url', 'thumbnailUrl', 'bunnyVideoId', 'credit'])
-        && video.provider in ['bunny', 'url']
+        && video.keys().hasOnly(['provider', 'status', 'url', 'thumbnailUrl', 'videoId', 'credit'])
+        && video.provider in ['gcs', 'url']
         && video.status in ['uploading', 'processing', 'ready', 'failed']
         && video.url is string && video.url.size() <= 500
         && optionalString(video, 'thumbnailUrl', 500)
-        && optionalString(video, 'bunnyVideoId', 80)
+        && optionalString(video, 'videoId', 80)
         && optionalString(video, 'credit', 200);
+    }
+
+    // A video saved before the move to Cloud Storage may stay as it is (it no longer plays) until
+    // an admin uploads a replacement, so the rest of the document can still be edited.
+    function keepsOldVideo(data) {
+      return resource != null && 'video' in resource.data && data.video == resource.data.video;
+    }
+
+    function acceptableVideo(data) {
+      return data.video == null || validVideo(data.video) || keepsOldVideo(data);
     }
 
     // Published titles and episodes must have a video that has finished encoding.
@@ -89,7 +100,7 @@ service cloud.firestore {
         && optionalInt(data, 'runtimeMinutes', 1, 600)
         && optionalString(data, 'mediaCredit', 200)
         && (data.format == 'series' || playable(data))
-        && (!('video' in data) || data.video == null || validVideo(data.video))
+        && (!('video' in data) || acceptableVideo(data))
         && data.updatedAt == request.time;
     }
 
@@ -102,7 +113,7 @@ service cloud.firestore {
         && data.synopsis is string && data.synopsis.size() <= 2000
         && data.durationSeconds is number && data.durationSeconds >= 0
         && data.published is bool
-        && (data.video == null || validVideo(data.video))
+        && acceptableVideo(data)
         && playable(data)
         && data.updatedAt == request.time;
     }
@@ -129,6 +140,13 @@ service cloud.firestore {
       }
     }
 
+    // Uploaded videos and their encoding state: written only by the website's server and the
+    // encoder job; admins read them to follow encoding.
+    match /videos/{videoId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     match /shorts/{shortId} {
       allow read: if resource.data.published == true || isAdmin();
       allow create, update: if isAdmin()
@@ -140,7 +158,7 @@ service cloud.firestore {
         && request.resource.data.caption.size() <= 200
         && request.resource.data.order is int
         && request.resource.data.published is bool
-        && (request.resource.data.video == null || validVideo(request.resource.data.video))
+        && acceptableVideo(request.resource.data)
         && playable(request.resource.data)
         && request.resource.data.updatedAt == request.time;
       allow delete: if isAdmin();

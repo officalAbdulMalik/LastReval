@@ -102,3 +102,14 @@ export async function getIdToken(): Promise<string> {
   if (!user) throw Object.assign(new Error("Not signed in"), { code: "auth/no-current-user" });
   return user.getIdToken();
 }
+
+/**
+ * The viewer's ID token once Firebase has restored the session, or null when signed out (or
+ * Firebase isn't set up). Unlike `getIdToken`, it waits rather than failing during page load.
+ */
+export async function getOptionalIdToken(): Promise<string | null> {
+  const firebase = getFirebase();
+  if (!firebase) return null;
+  await firebase.auth.authStateReady();
+  return firebase.auth.currentUser ? firebase.auth.currentUser.getIdToken() : null;
+}
